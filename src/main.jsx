@@ -2511,28 +2511,33 @@ function _Component31({
   }, [E, R]);
   return <div className="app-shell"><_Component6 activeRoute={d} /><main className="workspace">{d !== "outcomes" ? <_Component7 activeRoute={d} maxUnlockedIndex={w} /> : null}<div className={`workspace-grid ${h ? "" : "full-width"}`}><section className="page-surface">{r}</section>{h ? <_Component8 pathname={o} route={d} /> : null}</div></main></div>;
 }
-function _Component10() {
+function _Component10({
+  checks = [],
+  product
+}) {
+  const done = checks.filter(c => c.done).length;
+  const ready = checks.length > 0 && done === checks.length;
   const d = [{
     label: "Evidence completeness",
-    value: "94%",
+    value: checks.length ? `${Math.round(done / checks.length * 100)}%` : "—",
     icon: _Component1
   }, {
     label: "Quotations collected",
-    value: "3 / 3",
+    value: checks[1]?.done ? "3 / 3" : "Incomplete",
     icon: _Component14
   }, {
     label: "Verified peer reviews",
-    value: "18",
+    value: product ? String(product.verifiedReviews) : "—",
     icon: Hs
   }, {
     label: "Ready for internal review",
-    value: "Complete",
-    icon: _Component5
+    value: ready ? "Complete" : "Action needed",
+    icon: ready ? _Component5 : _Component2
   }];
   return <aside className="approval-status"><h3>Pack readiness</h3>{d.map(r => {
       const _Component9 = r.icon;
       return <div className="status-row" key={r.label}><_Component9 size={18} /><span>{r.label}</span><strong>{r.value}</strong></div>;
-    })}</aside>;
+    })}{checks.some(c => !c.done) ? <ul className="readiness-todo">{checks.filter(c => !c.done).map(c => <li key={c.label}>{c.label}</li>)}</ul> : null}</aside>;
 }
 function Dt({
   icon: _Component0,
@@ -2559,7 +2564,52 @@ function _Component28() {
   const recommended = compared.length ? recommendProduct(compared) : undefined;
   const summary = !R ? r?.summary ?? "Your evidence has been compiled into a complete business case. Review each section or export the pack for internal approval." : !recommended || recommended.id === R.id ? `${R.name} has the strongest available balance of fit score, peer evidence and implementation support among the selected products.` : `${R.name} was chosen for this business case. The AI recommended ${recommended.name} instead, with the ${recommendationReason(recommended)}. Record why you chose differently in the decision record.`;
   const preparedDate = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
-  return <div className="page-stack"><div className="page-heading"><div><h1>{r?.title ?? "Approval Pack Ready for Review"}</h1><p>{summary}</p></div></div><div className="approval-layout"><section className="approval-sections"><h2>Document sections</h2>{p.map((_, D) => <article className={D === 4 ? "active" : ""} key={_}><span>{D + 1}</span><strong>{_}</strong><_Component1 size={16} /></article>)}</section><section className="pack-preview"><h2>Approval pack preview</h2><div className="document-cover"><div className="nhs-logo compact">NHS</div><span>Northfield PCN</span><h3>{y}</h3><p>{R ? `${E} × ${perUnitLabel(R)} at ${Xe(R.unitPrice)} each · ${Xe(w)} total` : r?.summary ?? "Evidence-led review pack"}</p><div className="cover-meta"><span>Prepared for: Northfield PCN</span><span>Date: {preparedDate}</span></div><div className="cover-wave" /></div><div className="pack-summary"><Dt icon={_Component14} label="Total pages" value="28" detail="Including appendices" /><Dt label="Sections" value="7" detail="Complete" /><Dt label="Selected quantity" value={R ? String(E) : "—"} detail={R?.unitOfIssue ?? "Awaiting selection"} /><Dt label="Total value" value={R ? Xe(w) : "—"} detail={R ? `${Xe(R.unitPrice)} per ${perUnitLabel(R)}` : "Awaiting selection"} /></div></section><_Component10 /></div><div className="approval-footer-actions"><button className="secondary" type="button" onClick={() => h(true)}><_Component11 size={16} /> Export PDF</button><button className="primary" disabled={true} type="button"><Vv size={16} /> Share with procurement team · Coming soon</button></div>{o && <div className="pdf-modal-backdrop" role="presentation" onClick={() => h(false)}><section className="pdf-modal" aria-modal="true" aria-label="Approval pack PDF preview" role="dialog" onClick={_ => _.stopPropagation()}><div className="pdf-modal-header"><div><span className="breadcrumb">Export PDF</span><h2>Approval pack PDF preview</h2></div><button className="icon-button" type="button" aria-label="Close PDF preview" onClick={() => h(false)}><Fv size={18} /></button></div><iframe className="pdf-preview-frame" title="Approval pack PDF preview" src={oh} /><div className="pdf-modal-actions"><span>Preview the prepared approval pack PDF before downloading it for internal review.</span><a className="primary" href={oh} download="NHS_Procurement_Approval_Pack_Demo.pdf"><_Component11 size={16} /> Download PDF</a></div></section></div>}</div>;
+  const choseDifferently = !!(R && recommended && recommended.id !== R.id);
+  const [activeSection, setActiveSection] = J.useState(choseDifferently ? 6 : 4);
+  const [decisionReason, setDecisionReason] = J.useState("");
+  const needText = d.messages.find(m => m.role === "user")?.content ?? "";
+  const cartProducts = d.purchaseCart.map(c => ({ ...c, product: d.products.find(q => q.id === c.productId) })).filter(c => c.product);
+  const evidence = R ? evidenceFor(R) : null;
+  const checks = [
+    { label: "Clinical need recorded", done: !!needText },
+    { label: "Three quotations compared", done: compared.length >= 3 },
+    { label: "Verified peer evidence attached", done: !!R && R.verifiedReviews > 0 },
+    { label: choseDifferently ? "Reason recorded for not choosing the AI recommendation" : "Recommended option selected", done: !choseDifferently || decisionReason.trim().length >= 10 }
+  ];
+  return <div className="page-stack"><div className="page-heading"><div><h1>{r?.title ?? "Approval Pack Ready for Review"}</h1><p>{summary}</p></div></div><div className="approval-layout"><section className="approval-sections"><h2>Document sections</h2>{p.map((_, D) => <button aria-pressed={D === activeSection} className={`approval-section-button ${D === activeSection ? "active" : ""}`} type="button" onClick={() => setActiveSection(D)} key={_}><span>{D + 1}</span><strong>{_}</strong>{D === 6 && checks[3].done === false ? <_Component2 size={16} aria-label="Needs attention" /> : <_Component1 size={16} aria-hidden="true" />}</button>)}</section><section className="pack-preview"><h2>Approval pack preview</h2><div className="document-cover"><div className="nhs-logo compact">NHS</div><span>Northfield PCN</span><h3>{y}</h3><p>{R ? `${E} × ${perUnitLabel(R)} at ${Xe(R.unitPrice)} each · ${Xe(w)} total` : r?.summary ?? "Evidence-led review pack"}</p><div className="cover-meta"><span>Prepared for: Northfield PCN</span><span>Date: {preparedDate}</span></div><div className="cover-wave" /></div><div className="pack-summary"><Dt icon={_Component14} label="Total pages" value="28" detail="Including appendices" /><Dt label="Sections" value="7" detail="Complete" /><Dt label="Selected quantity" value={R ? String(E) : "—"} detail={R?.unitOfIssue ?? "Awaiting selection"} /><Dt label="Total value" value={R ? Xe(w) : "—"} detail={R ? `${Xe(R.unitPrice)} per ${perUnitLabel(R)}` : "Awaiting selection"} /></div><section className="approval-section-preview" aria-live="polite"><span className="peer-eyebrow">Section {activeSection + 1}</span><h3>{p[activeSection]}</h3><ApprovalSection index={activeSection} need={needText} filters={d.needFilters} cart={cartProducts} compared={compared} chosen={R} recommended={recommended} evidence={evidence} date={preparedDate} reason={decisionReason} onReasonChange={setDecisionReason} /></section></section><_Component10 checks={checks} product={R} /></div><div className="approval-footer-actions"><p className="approval-next-step">{checks.every(c => c.done) ? "Next: export the PDF and send it to your practice manager or PCN procurement lead for sign-off." : "Complete the items marked in Pack readiness before sending the pack for sign-off."}</p><button className="secondary" disabled={true} type="button"><Vv size={16} /> Share with procurement team · Coming soon</button><button className="primary" type="button" onClick={() => h(true)}><_Component11 size={16} /> Export PDF</button></div>{o && <div className="pdf-modal-backdrop" role="presentation" onClick={() => h(false)}><section className="pdf-modal" aria-modal="true" aria-label="Approval pack PDF preview" role="dialog" onClick={_ => _.stopPropagation()}><div className="pdf-modal-header"><div><span className="breadcrumb">Export PDF</span><h2>Approval pack PDF preview</h2></div><button className="icon-button" type="button" aria-label="Close PDF preview" onClick={() => h(false)}><Fv size={18} /></button></div><iframe className="pdf-preview-frame" title="Approval pack PDF preview" src={oh} /><div className="pdf-modal-actions"><span>Preview the prepared approval pack PDF before downloading it for internal review.</span><a className="primary" href={oh} download="NHS_Procurement_Approval_Pack_Demo.pdf"><_Component11 size={16} /> Download PDF</a></div></section></div>}</div>;
+}
+function ApprovalSection({
+  index,
+  need,
+  filters,
+  cart,
+  compared,
+  chosen,
+  recommended,
+  evidence,
+  date,
+  reason,
+  onReasonChange
+}) {
+  if (!chosen) {
+    return <p>Choose a product on the compare page to complete this section.</p>;
+  }
+  switch (index) {
+    case 0:
+      return <J.Fragment><blockquote>“{need || "No need recorded"}”</blockquote><p>Filters applied: {filters.map(f => f.label).join(", ") || "none"}.</p></J.Fragment>;
+    case 1:
+      return <ul>{cart.map(c => <li key={c.productId}>{c.product.name} · {Xe(c.product.unitPrice)} per {perUnitLabel(c.product)} · quantity {c.quantity}</li>)}</ul>;
+    case 2:
+      return <table className="approval-mini-table"><thead><tr><th scope="col">Product</th><th scope="col">Price</th><th scope="col">Clinician score</th><th scope="col">Fit score</th></tr></thead><tbody>{compared.map(q => <tr className={q.id === chosen.id ? "chosen" : ""} key={q.id}><td>{q.name}</td><td>{Xe(q.unitPrice)}</td><td>{q.clinicianScore.toFixed(1)} / 5</td><td>{q.fitScore}</td></tr>)}</tbody></table>;
+    case 3:
+      return <J.Fragment><p>{chosen.verifiedReviews} verified reviews, clinician score {chosen.clinicianScore.toFixed(1)} / 5, used by {chosen.organisationsUsing} NHS organisations.</p>{evidence?.reviews.slice(0, 2).map(r => <blockquote key={r.id}>“{r.quote}” <small>{r.clinician}, {r.organisation}</small></blockquote>)}</J.Fragment>;
+    case 4:
+      return recommended && recommended.id !== chosen.id ? <p>{chosen.name} was chosen. The AI recommended {recommended.name}, with the {recommendationReason(recommended)}.</p> : <p>{chosen.name}, with the {recommendationReason(chosen)}.</p>;
+    case 5:
+      return <ul><li>{chosen.leadTime ?? "Lead time to be confirmed with the supplier"}.</li><li>{chosen.returnStatus}.</li><li>The {benchmarkText(chosen)}.</li><li>Peer outcomes are self-reported, not a formal audit.</li></ul>;
+    default:
+      return <J.Fragment><p>Prepared {date}. Chosen product: {chosen.name}.</p>{recommended && recommended.id !== chosen.id ? <label className="decision-reason">Why was {chosen.name} chosen over the AI recommendation?<textarea value={reason} onChange={e => onReasonChange(e.target.value)} placeholder="For example, it works with equipment we already use." /></label> : <p>This matches the AI recommendation.</p>}</J.Fragment>;
+  }
 }
 function Ul({
   product
