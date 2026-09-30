@@ -1418,6 +1418,24 @@ function _Component32({
       shortlistIds: Y.shortlistIds.includes(q) ? Y.shortlistIds.filter(ge => ge !== q) : [...Y.shortlistIds, q]
     }));
   }, []);
+  // Removing a suggested category drops products that only belong to it.
+  // Filters the user does not review stay applied.
+  const applyFilterReview = J.useCallback(decisions => {
+    const current = r.firstRoundProductIds.map(id => o.find(q => q.id === id)).filter(Boolean);
+    const remaining = productsAfterFilterReview(current, r.filters, decisions);
+    if (!remaining.length) {
+      return 0;
+    }
+    p(q => ({
+      ...q,
+      filters: q.filters.map(f => ({
+        ...f,
+        status: decisions[f.id] ?? "accepted"
+      })).filter(f => f.status !== "rejected"),
+      firstRoundProductIds: remaining.map(q => q.id)
+    }));
+    return remaining.length;
+  }, [o, r.filters, r.firstRoundProductIds]);
   const $ = J.useCallback(() => {
     p(q => ({
       ...q,
@@ -1609,6 +1627,7 @@ function _Component32({
     sendMessage: B,
     toggleShortlistProduct: P,
     returnToFirstRound: $,
+    applyFilterReview,
     addCartProduct: ye,
     updateCartQuantity: te,
     removeCartProduct: X,
@@ -1617,7 +1636,7 @@ function _Component32({
     setFinalApprovalProduct: k,
     preparePeerComparison: Q,
     generateApprovalPack: W
-  }), [ye, D, N, y, W, _, Q, o, X, $, Se, B, G, k, P, E, te, r]);
+  }), [ye, D, N, y, W, _, Q, o, X, $, Se, B, G, k, P, E, te, r, applyFilterReview]);
   return <hh.Provider value={le}>{d}</hh.Provider>;
 }
 function na() {
@@ -2767,13 +2786,22 @@ function _Component30({
     const X = B.map((Se, Q) => window.setTimeout(() => D(W => Math.max(W, Q + 1)), (Q + 1) * 180));
     return () => X.forEach(Se => window.clearTimeout(Se));
   }, [B, p]);
-  const $ = B.filter(X => w[X.id] !== undefined).length > 0;
+  const $ = true;
+  const [needError, setNeedError] = J.useState("");
+  const [filterError, setFilterError] = J.useState("");
+  const removedCount = B.filter(X => w[X.id] === "rejected").length;
+  const matchingCount = productsAfterFilterReview(o.firstRoundProducts, o.needFilters, w).length;
   function G() {
-    if (h.trim()) {
-      r(h);
+    if (h.trim().length < 5) {
+      setNeedError(h.trim() ? "Add a bit more detail, for example what the product is for." : "Describe your clinical need to continue.");
+      document.getElementById("need-input")?.focus();
+      return;
     }
+    setNeedError("");
+    r(h);
   }
   function k(X, Se) {
+    setFilterError("");
     y(Q => ({
       ...Q,
       [X]: Se
@@ -2783,11 +2811,14 @@ function _Component30({
     y({});
   }
   function te() {
-    if ($) {
-      d();
-      o.returnToFirstRound();
-      $e("/shortlist");
+    if (!o.applyFilterReview(w)) {
+      setFilterError("No products are left after removing these filters. Keep at least one category.");
+      return;
     }
+    setFilterError("");
+    d();
+    o.returnToFirstRound();
+    $e("/shortlist");
   }
   async function ye() {
     const X = R.trim();
@@ -2797,12 +2828,12 @@ function _Component30({
     }
   }
   if (p) {
-    return <div className="clarification-workspace"><section className="filter-panel filter-workspace" aria-label="AI extracted filters"><div className="filter-panel-heading"><div><h1>Review suggested filters</h1><p>Review the {B.length} suggested filters, then continue to matching products.</p></div></div><div className="filter-list">{B.slice(0, _).map((X, Se) => {
+    return <div className="clarification-workspace"><section className="filter-panel filter-workspace" aria-label="AI extracted filters"><div className="filter-panel-heading"><div><h1>Review suggested filters</h1><p>Keep or remove the {B.length} suggested filters, then continue to matching products.</p></div></div><div className="filter-list">{B.slice(0, _).map((X, Se) => {
             const Q = w[X.id];
             return <article className={`filter-item ${Q ?? ""} filter-item-enter`} style={{
               animationDelay: `${Se * 70}ms`
-            }} key={X.id}><div className="filter-icon">{Q === "accepted" ? <_Component5 size={18} /> : Q === "rejected" ? <_Component17 size={18} /> : <Dv size={18} />}</div><div><span className="filter-kind">{X.kind}</span><strong>{X.label}</strong><p>{X.detail}</p></div><div className="filter-actions" aria-label={`Review ${X.label}`}><button aria-pressed={Q === "accepted"} type="button" onClick={() => k(X.id, "accepted")}><Jv size={15} />Correct</button><button aria-pressed={Q === "rejected"} type="button" onClick={() => k(X.id, "rejected")}><Kv size={15} />Wrong</button></div></article>;
-          })}</div><div className="filter-panel-actions"><button className="secondary" type="button" onClick={F}><Gv size={16} />Clear selections</button><button className="primary" disabled={!$} title={$ ? undefined : "Select Correct or Wrong for at least one filter to continue."} type="button" onClick={te}>Confirm filters and view products<_Component16 size={16} /></button></div>{$ ? null : <p className="action-helper">Select Correct or Wrong for at least one filter to continue.</p>}<p className="locked-note"><_Component1 size={15} />Filters are used only to narrow NHS-reviewed product comparison.</p></section><aside className="ai-panel clarification-ai-panel" aria-label="AI clarification assistant"><div className="ai-card clarification-chat ai-chat-compact"><div className="ai-header"><div><Rs size={18} /><strong>AI Procurement Assistant</strong></div><span>Online</span></div><div className="chat-thread">{o.messages.map((X, Se) => <article className={`chat-bubble ${X.role}`} key={`${X.role}-${Se}-${X.content}`}>{X.role === "assistant" ? <div className="chat-avatar"><Rs size={18} /></div> : null}<div><p>{X.content}</p><span>{X.role === "assistant" ? "AI assistant" : "Dr. James Wilson"}</span></div></article>)}</div><div className="chat-composer need-main-composer"><input aria-label="Ask a need definition follow-up" onChange={X => E(X.target.value)} onKeyDown={X => {
+            }} key={X.id}><div className="filter-icon">{Q === "accepted" ? <_Component5 size={18} /> : Q === "rejected" ? <_Component17 size={18} /> : <Dv size={18} />}</div><div><span className="filter-kind">{X.kind}</span><strong>{X.label}</strong><p>{X.detail}</p></div><div className="filter-actions" aria-label={`Review ${X.label}`}><button aria-pressed={Q === "accepted"} type="button" onClick={() => k(X.id, "accepted")}><_Component5 size={15} />Keep<span className="visually-hidden"> {X.label}</span></button><button aria-pressed={Q === "rejected"} type="button" onClick={() => k(X.id, "rejected")}><Fv size={15} />Remove<span className="visually-hidden"> {X.label}</span></button></div></article>;
+          })}</div><div className="filter-panel-actions"><button className="secondary" type="button" onClick={F}><Gv size={16} />Clear selections</button><button className="primary" type="button" onClick={te}>{removedCount ? `Apply ${B.length - removedCount} of ${B.length} filters and view products` : "Confirm filters and view products"}<_Component16 size={16} /></button></div>{filterError ? <p className="action-helper field-error" role="alert">{filterError}</p> : <p className="action-helper" aria-live="polite"><strong>{matchingCount} matching {matchingCount === 1 ? "product" : "products"}</strong> · Filters you don't remove stay applied.</p>}<p className="locked-note"><_Component1 size={15} />Filters are used only to narrow NHS-reviewed product comparison.</p></section><aside className="ai-panel clarification-ai-panel" aria-label="AI clarification assistant"><div className="ai-card clarification-chat ai-chat-compact"><div className="ai-header"><div><Rs size={18} /><strong>AI Procurement Assistant</strong></div><span>Online</span></div><div className="chat-thread">{o.messages.map((X, Se) => <article className={`chat-bubble ${X.role}`} key={`${X.role}-${Se}-${X.content}`}>{X.role === "assistant" ? <div className="chat-avatar"><Rs size={18} /></div> : null}<div><p>{X.content}</p><span>{X.role === "assistant" ? "AI assistant" : "Dr. James Wilson"}</span></div></article>)}</div><div className="chat-composer need-main-composer"><input aria-label="Ask a need definition follow-up" onChange={X => E(X.target.value)} onKeyDown={X => {
               if (X.key === "Enter") {
                 ye();
               }
@@ -2810,7 +2841,10 @@ function _Component30({
               ye();
             }}><_Component4 size={18} /></button></div><p className="ai-disclaimer">AI-generated content may be incomplete. Please confirm against clinical judgement and NHS guidance.</p></div></aside></div>;
   } else {
-    return <div className={`page-stack ${p ? "" : "initial-intake"}`}><section className="intake-card"><div className="hero-panel"><div><h1>What clinical need are you solving today?</h1><p>Describe the clinical challenge or service need in plain language. Our AI will identify the scope, evidence and best-fit solutions.</p></div><div className="sparkle-field" aria-hidden="true"><span /><span /><span /></div></div><section className="need-card"><div className="section-title-row"><h2>Describe your clinical need</h2></div><p className="input-helper input-helper-top" id="need-input-helper">Enter a clinical need to continue. <span>e.g. Find tracheostomy dressings for community nursing patients</span></p><textarea aria-label="Describe clinical need" aria-describedby="need-input-helper" onChange={X => N(X.target.value)} value={h} /><div className="privacy-note"><_Component1 size={16} /><span>We do not retain identifiable data. Your input is secure and confidential.</span></div><button aria-label="Analyse clinical need" className="primary intake-submit" type="button" onClick={G}>Analyse clinical need<_Component4 size={18} /></button></section></section></div>;
+    return <div className={`page-stack ${p ? "" : "initial-intake"}`}><section className="intake-card"><div className="hero-panel"><div><h1>What clinical need are you solving today?</h1><p>Describe the clinical challenge or service need in plain language. Our AI will identify the scope, evidence and best-fit solutions.</p></div><div className="sparkle-field" aria-hidden="true"><span /><span /><span /></div></div><section className="need-card"><div className="section-title-row"><h2>Describe your clinical need</h2></div><p className="input-helper input-helper-top" id="need-input-helper">Enter a clinical need to continue. <span>e.g. Find tracheostomy dressings for community nursing patients</span></p>{needError ? <p className="field-error" id="need-input-error" role="alert">{needError}</p> : null}<textarea id="need-input" className={needError ? "has-error" : undefined} aria-label="Describe clinical need" aria-invalid={needError ? true : undefined} aria-describedby={needError ? "need-input-helper need-input-error" : "need-input-helper"} onChange={X => {
+              N(X.target.value);
+              if (needError) setNeedError("");
+            }} value={h} /><div className="privacy-note"><_Component1 size={16} /><span>We do not retain identifiable data. Your input is secure and confidential.</span></div><button aria-label="Analyse clinical need" className="primary intake-submit" type="button" onClick={G}>Analyse clinical need<_Component4 size={18} /></button></section></section></div>;
   }
 }
 function _Component18() {
@@ -2930,6 +2964,13 @@ function Cy({
     }, 180);
   }
   return <section className="product-stack-panel" aria-busy={F} aria-label="Candidate products carousel"><div className={`product-stack ${F ? "transitioning-product" : ""}`}><_Component22 disabled={F} onSelect={() => ye(G, "left")} product={R[G]} side="left" /><Ny onViewPeerEvidence={h} product={$} transitionClass={B ?? undefined} /><_Component22 disabled={F} onSelect={() => ye(k, "right")} product={R[k]} side="right" /></div><div className="stack-action-bar"><button className={`stack-pill ${E.includes($.id) ? "primary" : "secondary stack-pill-unselected"}`} disabled={te} type="button" onClick={() => o($.id)}><span><strong>{E.includes($.id) ? _ : w}</strong><small>{E.includes($.id) ? D : y}</small></span></button><button aria-describedby={r < 3 ? "product-list-requirement" : undefined} className={`purchasing-list-entry ${r >= 3 ? "ready" : ""}`} disabled={r < 3} type="button" onClick={N}><strong>Review shortlist · {r < 3 ? `${r}/3` : `${r} selected`}</strong>{r < 3 ? <small id="product-list-requirement">Add at least three products to compare.</small> : <small>Compare selected products.</small>}<span aria-label={`${r} products selected`}>{r}</span></button></div></section>;
+}
+// A product is dropped when it only belongs to removed categories.
+function productsAfterFilterReview(products, filters, decisions) {
+  const tags = keep => new Set(filters.filter(f => (decisions[f.id] === "rejected") !== keep).flatMap(f => Wf.find(c => c.id === f.id)?.productTags ?? []));
+  const removedTags = tags(false);
+  const keptTags = tags(true);
+  return products.filter(q => !(q.tags.some(t => removedTags.has(t)) && !q.tags.some(t => keptTags.has(t))));
 }
 // Screening one product at a time: every card gets an explicit Keep or Skip,
 // so the first round actually narrows the list. Kept products go to the cart.

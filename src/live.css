@@ -66,3 +66,16 @@
 .ds-metrics dd.ds-price-tag{margin-top:3px}
 .app-shell .shortlist-page-stack .ds-stack .active-card{gap:8px;padding:10px 14px}
 .app-shell .shortlist-page-stack .ds-stack .active-card,.ds-stack .active-card{align-self:start}
+
+/* Validation and filter review */
+.field-error{color:var(--danger)!important;font-size:14px;font-weight:700;margin:0 0 6px}
+.need-card textarea.has-error{border-color:var(--danger)!important;box-shadow:0 0 0 3px #d5281b26!important}
+/* On narrower screens the filter review and the assistant stack; let the page
+   scroll instead of squeezing the filter cards into a tiny scroll area. */
+@media(max-width:1180px){
+.page-surface:has(.clarification-workspace){overflow-y:auto}
+.clarification-workspace{grid-template-rows:auto auto!important;height:auto!important;overflow:visible!important}
+.clarification-workspace .filter-workspace{grid-template-rows:auto auto auto auto auto!important;height:auto!important;overflow:visible!important}
+.clarification-workspace .filter-list{max-height:none!important;overflow:visible!important}
+.clarification-workspace .ai-chat-compact{min-height:420px}
+}
