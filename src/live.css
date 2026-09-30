@@ -16,26 +16,10 @@
 .ds-stack .active-card{margin-bottom:0;position:relative;z-index:3}
 .ds-stack.has-one-behind .active-card,.ds-stack.has-two-behind .active-card{box-shadow:0 7px 0 -1px #fff,0 7px 0 0 #dce6f4}
 .ds-stack.has-two-behind .active-card{box-shadow:0 7px 0 -1px #fff,0 7px 0 0 #dce6f4,0 14px 0 -2px #fff,0 14px 0 -1px #e6edf7}
-.ds-metrics{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr));margin:2px 0 0}
-.ds-metrics>div{background:var(--surface-soft);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
-.ds-metrics dt{color:var(--muted);font-size:12px;font-weight:700}
-.ds-metrics dd{color:var(--nhs-blue-dark);font-size:20px;font-weight:800;line-height:1.2;margin:2px 0 0}
-.ds-metrics dd small{color:var(--muted);font-size:12px;font-weight:600}
-.ds-metrics .ds-sub{color:var(--muted);font-size:12px;font-weight:500}
 .ds-price-tag{border-radius:6px;display:inline-block;font-size:12px!important;font-weight:700!important;padding:1px 6px}
 .ds-price-tag.within{background:#e7f0fd;color:#0b4a9e}
 .ds-price-tag.below{background:#dff8e7;color:#11692f}
 .ds-price-tag.above{background:#fff1d6;color:#7a4b00}
-.ds-card-actions{display:grid;gap:10px;grid-template-columns:1fr 1fr}
-.ds-card-actions .ds-peer-link{grid-column:1 / -1;min-height:36px!important;height:auto!important}
-.ds-skip,.ds-keep{align-items:center;border-radius:999px;display:inline-flex;font-size:16px;font-weight:800;gap:8px;justify-content:center;min-height:48px;padding:0 18px}
-.ds-skip{background:#fff;border:1px solid #b9d4f5;color:#075fda}
-.ds-skip:hover{background:#eef6ff}
-.ds-keep{background:#075fda;border:1px solid #075fda;color:#fff}
-.ds-keep:hover{background:#004f9e;border-color:#004f9e}
-.ds-skip:focus-visible,.ds-keep:focus-visible,.ds-chip:focus-visible{outline:3px solid #005eb866;outline-offset:2px}
-.ds-skip:disabled,.ds-keep:disabled{cursor:wait;opacity:.7}
-.ds-card-actions kbd{border:1px solid currentColor;border-radius:4px;font-family:inherit;font-size:11px;font-weight:700;line-height:1;opacity:.7;padding:2px 4px}
 .ds-toast{align-items:center;color:var(--nhs-blue-dark);display:flex;font-size:14px;gap:8px;justify-content:center;margin:0;min-height:22px}
 .ds-toast .link-button{font-weight:800;padding:0}
 .ds-done{align-content:center;background:#fff;border:1px solid #dce6f4;border-radius:14px;color:var(--nhs-blue-dark);display:grid;gap:8px;justify-items:center;margin:12px auto;max-width:560px;padding:32px 24px;text-align:center}
@@ -44,21 +28,10 @@
 .ds-done p{color:var(--muted);margin:0 0 8px}
 .ds-done .secondary{align-items:center;border-radius:999px;display:inline-flex;gap:8px;min-height:44px;padding:0 18px}
 .shortlist-page-stack .ds-tray{align-items:center;display:grid;gap:14px;grid-template-columns:minmax(0,1fr) minmax(0,360px)}
-.ds-tray-items{align-items:center;display:flex;flex-wrap:wrap;gap:6px;min-width:0}
-.ds-tray-items>strong{color:var(--nhs-blue-dark);font-size:14px;margin-right:4px}
-.ds-tray-empty{color:var(--muted);font-size:13px}
-.ds-chip{align-items:center;background:#eef6ff;border:1px solid #b9d4f5;border-radius:999px;color:var(--nhs-blue-dark);display:inline-flex;font-size:13px;gap:6px;max-width:260px;min-height:32px;padding:0 10px}
-.ds-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ds-chip em{color:#075fda;font-style:normal;font-weight:800}
-.ds-chip:hover{background:#dfeeff}
 @media(max-width:760px){.ds-metrics{grid-template-columns:1fr}.shortlist-page-stack .ds-tray{grid-template-columns:1fr}.ds-progress p{justify-content:flex-start}}
 .shortlist-page-stack .shortlist-title{align-items:flex-start}
 .app-shell .shortlist-page-stack .ds-stack .active-card{grid-template-rows:none;max-height:none;overflow:visible}
-.ds-decision-row{display:grid;gap:10px;grid-template-columns:1fr 1fr}
-.ds-decision-row kbd{border:1px solid currentColor;border-radius:4px;font-family:inherit;font-size:11px;font-weight:700;line-height:1;opacity:.7;padding:2px 4px}
-.ds-card-actions{grid-template-columns:1fr}
 .ds-stack{padding:4px 10px 14px}
-.ds-metrics dd.ds-price-tag{margin-top:3px}
 .app-shell .shortlist-page-stack .ds-stack .active-card,.ds-stack .active-card{align-self:start}
 
 /* Validation and filter review */
@@ -143,8 +116,22 @@
 .ds-full-note{color:#7a4b00;font-size:13px;font-weight:700;margin:0;text-align:center}
 .peer-decision-note{color:#7a4b00;font-size:13px;font-weight:700}
 /* Keep the tray to one row so a full 8-product shortlist never squeezes the card */
-.ds-tray-items{flex-wrap:nowrap;overflow-x:auto;padding:4px 2px;scrollbar-width:thin}
-.ds-tray-items>strong{flex:0 0 auto}
-.ds-chip{flex:0 0 auto;max-width:200px}
-.ds-decision-bar{display:grid;gap:6px;justify-self:center;margin:0 auto;max-width:640px;width:min(640px,calc(100% - 28px))}
 .shortlist-page-stack .ds-stack .catalogue-procurement-details{display:block!important}
+
+/* Browse-and-select card: arrows either side, selection circle top right */
+.ds-stage{min-height:0;overflow:hidden;position:relative}
+.ds-stage .ds-stack{height:100%;padding-left:56px;padding-right:56px}
+.shortlist-page-stack .ds-stage .preview-nav-button.left{left:4px}
+.shortlist-page-stack .ds-stage .preview-nav-button.right{right:4px}
+.ds-nav:disabled{cursor:default;opacity:.5}
+.ds-card-wrap{max-width:640px;position:relative;width:min(640px,calc(100% - 28px))}
+.ds-card-wrap .active-card{cursor:pointer;width:100%!important}
+.ds-card-wrap .active-card:hover{border-color:#8ebdf3}
+.ds-card-wrap.is-selected .active-card{border-color:#075fda;box-shadow:0 0 0 2px #075fda33}
+.ds-select{align-items:center;background:#fff;border:2px solid #b9d4f5;border-radius:50%;color:#fff;display:inline-flex;height:30px;justify-content:center;padding:0;position:absolute;right:14px;top:14px;width:30px;z-index:5}
+.ds-select:hover{border-color:#075fda}
+.ds-select.is-selected{background:#075fda;border-color:#075fda}
+.ds-select:focus-visible{outline:3px solid #005eb866;outline-offset:2px}
+.ds-selected-note{align-items:center;color:#075fda;display:inline-flex;font-weight:700;gap:6px}
+.shortlist-page-stack .ds-tray{grid-template-columns:minmax(0,420px);justify-content:center}
+.ds-panel{grid-template-rows:minmax(0,1fr) auto auto}
