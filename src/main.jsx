@@ -2450,7 +2450,7 @@ function _Component8({
       });
     }
   }
-  return <aside className="ai-panel" aria-label="AI procurement assistant" data-conversation-scope={h.conversationScope}><div className="ai-card"><div className="ai-header"><div><Rs size={18} /><strong>AI Procurement Assistant</strong></div><span>Online</span></div>{r === "compare" && te ? <section className="assistant-page-content" aria-label="Comparison insights"><div className="assistant-insight-section"><_Component size={19} /><h2>Price transparency</h2><strong>{te.name}</strong><span>Your quoted price</span><b>{Xe(te.unitPrice)} / unit</b><span>Peer benchmark range</span><p>{Xe(te.benchmarkLow)} - {Xe(te.benchmarkHigh)} / unit</p><div className="warning"><_Component2 size={16} />{X}</div></div><div className="assistant-insight-section recommendation"><_Component3 size={19} /><h2>AI recommendation</h2><p>{te.aiRationale}</p></div></section> : null}<div className="ai-chatflow" aria-label="Assistant chat flow">{B.map((Q, W) => <div className={`ai-chat-row ${Q.role}`} key={`${Q.role}-${W}-${Q.content}`}><div className={`ai-chat-bubble ${Q.role}`}><p>{Q.content}</p>{!o && r !== "shortlist" && Q.role === "assistant" && W === P ? <div className="ai-inline-actions" aria-label="Assistant suggested actions"><button type="button" onClick={() => $e(Hn(F, r === "compare" ? "compare" : undefined))}><Uv size={15} />Peer evidence</button></div> : null}</div></div>)}</div><label className="ai-input"><span>Ask anything</span><div><input aria-label="Ask AI assistant" onChange={Q => R(Q.target.value)} onKeyDown={Q => {
+  return <aside className="ai-panel" aria-label="AI procurement assistant" data-conversation-scope={h.conversationScope}><div className="ai-card"><div className="ai-header"><div><Rs size={18} /><strong>AI Procurement Assistant</strong></div><span>Online</span></div>{r === "compare" && te ? <section className="assistant-page-content" aria-label="Comparison insights"><div className="assistant-insight-section"><_Component size={19} /><h2>Price transparency</h2><strong>{te.name}</strong><span>Your quoted price</span><b className={`price-${priceTag(te).tone}`}>{Xe(te.unitPrice)} per {perUnitLabel(te)}</b><span>Peer benchmark range</span><p>{Xe(te.benchmarkLow)} - {Xe(te.benchmarkHigh)} per {perUnitLabel(te)}</p><div className={`warning benchmark-${priceTag(te).tone}`}>{priceTag(te).tone === "above" ? <_Component2 size={16} /> : <_Component5 size={16} />}{X}</div></div><div className="assistant-insight-section recommendation"><_Component3 size={19} /><h2>AI recommendation</h2><p>{te.aiRationale}</p></div></section> : null}<div className="ai-chatflow" aria-label="Assistant chat flow">{B.map((Q, W) => <div className={`ai-chat-row ${Q.role}`} key={`${Q.role}-${W}-${Q.content}`}><div className={`ai-chat-bubble ${Q.role}`}><p>{Q.content}</p>{!o && r !== "shortlist" && Q.role === "assistant" && W === P ? <div className="ai-inline-actions" aria-label="Assistant suggested actions"><button type="button" onClick={() => $e(Hn(F, r === "compare" ? "compare" : undefined))}><Uv size={15} />Peer evidence</button></div> : null}</div></div>)}</div><label className="ai-input"><span>Ask anything</span><div><input aria-label="Ask AI assistant" onChange={Q => R(Q.target.value)} onKeyDown={Q => {
             if (Q.key === "Enter") {
               Se();
             }
@@ -2694,7 +2694,9 @@ function _Component15({
 }) {
   const p = [{
     label: "Unit price",
-    values: r.map(o => Xe(o.unitPrice))
+    values: r.map(o => Xe(o.unitPrice)),
+    raw: r.map(o => o.unitPrice),
+    best: "min"
   }, {
     label: "Supplier",
     values: r.map(o => o.supplier)
@@ -2706,18 +2708,32 @@ function _Component15({
     values: r.map(o => o.integration)
   }, {
     label: "NHS organisations using it",
-    values: r.map(o => String(o.organisationsUsing))
+    values: r.map(o => String(o.organisationsUsing)),
+    raw: r.map(o => o.organisationsUsing),
+    best: "max"
   }, {
     label: "Verified clinician score",
-    values: r.map(o => `${o.clinicianScore.toFixed(1)} / 5`)
+    values: r.map(o => `${o.clinicianScore.toFixed(1)} / 5`),
+    raw: r.map(o => o.clinicianScore),
+    best: "max"
   }, {
     label: "Implementation support",
     values: r.map(o => o.implementationSupport)
   }, {
     label: "Estimated annual cost",
-    values: r.map(o => Xe(o.annualCost))
+    hint: "Catalogue estimate for a typical practice",
+    values: r.map(o => Xe(o.annualCost)),
+    raw: r.map(o => o.annualCost),
+    best: "min"
   }];
-  return <div className="comparison-table" role="table" aria-label="Product comparison"><div className="comparison-head" role="row"><span role="columnheader">Criteria</span>{r.map((o, h) => <strong className={h === d ? "active-comparison-column" : ""} role="columnheader" key={o.id}>{o.name}</strong>)}</div>{p.map(o => <div className="comparison-row" role="row" key={o.label}><span role="cell">{o.label}</span>{o.values.map((h, N) => <strong className={N === d ? "active-comparison-column" : ""} role="cell" key={`${o.label}-${N}`}>{h}</strong>)}</div>)}</div>;
+  // Mark the best value in rows where lower or higher is clearly better.
+  const bestIndexes = row => {
+    if (!row.raw) return [];
+    const target = row.best === "min" ? Math.min(...row.raw) : Math.max(...row.raw);
+    if (row.raw.every(v => v === target)) return [];
+    return row.raw.map((v, i) => v === target ? i : -1).filter(i => i >= 0);
+  };
+  return <div className="comparison-table" role="table" aria-label="Product comparison"><div className="comparison-head" role="row"><span role="columnheader">Criteria</span>{r.map((o, h) => <strong className={h === d ? "active-comparison-column" : ""} role="columnheader" key={o.id}>{o.name}</strong>)}</div>{p.map(o => <div className="comparison-row" role="row" key={o.label}><span role="rowheader">{o.label}{o.hint ? <small className="comparison-row-hint">{o.hint}</small> : null}</span>{o.values.map((h, N) => <strong className={`${N === d ? "active-comparison-column" : ""} ${bestIndexes(o).includes(N) ? "is-best" : ""}`} role="cell" key={`${o.label}-${N}`}>{h}{bestIndexes(o).includes(N) ? <em className="best-flag">Best</em> : null}</strong>)}</div>)}</div>;
 }
 function _Component25() {
   const d = na();
@@ -2744,9 +2760,9 @@ function _Component25() {
   }
   const y = E[r];
   const _ = d.purchaseCart.find(D => D.productId === y.id)?.quantity ?? 1;
-  return <div className="page-stack"><div className="page-heading"><div><button className="link-button compare-back-link" type="button" onClick={() => $e("/shortlist?cart=1")}><Ds size={17} />Back to selected products</button><h1>Compare selected products</h1><p>Compare shortlisted products side by side using verified evidence and commercial data.</p></div></div><section className="compare-product-row"><span className="compare-product-spacer" aria-hidden="true" />{E.map((D, B) => {
+  return <div className="page-stack"><div className="page-heading"><div><button className="link-button compare-back-link" type="button" onClick={() => $e("/shortlist?cart=1")}><Ds size={17} />Back to selected products</button><h1>Compare selected products</h1><p>Compare shortlisted products side by side, then choose the one to buy.</p></div></div><p className="compare-choose-hint">Choose a product:</p><section className="compare-product-row"><span className="compare-product-spacer" aria-hidden="true" />{E.map((D, B) => {
         const $ = recId === D.id;
-        const G = <J.Fragment><div><strong>{D.name}</strong></div>{$ ? <em className="ai-recommended-badge"><_Component3 size={12} aria-hidden="true" /> AI recommend</em> : null}</J.Fragment>;
+        const G = <J.Fragment><span className="chip-radio" aria-hidden="true" /><div><strong>{D.name}</strong></div>{$ ? <em className="ai-recommended-badge"><_Component3 size={12} aria-hidden="true" /> AI recommend</em> : null}</J.Fragment>;
         return <button aria-label={`Select ${D.name} as final product${$ ? " — AI recommended" : ""}`} aria-pressed={r === B} className={`compare-chip selectable ${r === B ? "active" : ""}`} onClick={() => {
           p(B);
           window.dispatchEvent(new CustomEvent("comparison-product-change", {
