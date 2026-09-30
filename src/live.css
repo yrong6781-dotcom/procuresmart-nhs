@@ -54,17 +54,11 @@
 @media(max-width:760px){.ds-metrics{grid-template-columns:1fr}.shortlist-page-stack .ds-tray{grid-template-columns:1fr}.ds-progress p{justify-content:flex-start}}
 .shortlist-page-stack .shortlist-title{align-items:flex-start}
 .app-shell .shortlist-page-stack .ds-stack .active-card{grid-template-rows:none;max-height:none;overflow:visible}
-.ds-stack .catalogue-main{align-items:start}
-.ds-stack .catalogue-fit-rationale{margin-bottom:0}
 .ds-decision-row{display:grid;gap:10px;grid-template-columns:1fr 1fr}
 .ds-decision-row kbd{border:1px solid currentColor;border-radius:4px;font-family:inherit;font-size:11px;font-weight:700;line-height:1;opacity:.7;padding:2px 4px}
 .ds-card-actions{grid-template-columns:1fr}
-.ds-stack .catalogue-main{grid-template-columns:84px minmax(0,1fr)!important}
-.ds-stack .catalogue-image,.ds-stack .catalogue-image .product-placeholder{height:84px!important;min-height:0!important;width:84px!important}
-.ds-stack .catalogue-image .product-placeholder small{font-size:10px}
 .ds-stack{padding:4px 10px 14px}
 .ds-metrics dd.ds-price-tag{margin-top:3px}
-.app-shell .shortlist-page-stack .ds-stack .active-card{gap:8px;padding:10px 14px}
 .app-shell .shortlist-page-stack .ds-stack .active-card,.ds-stack .active-card{align-self:start}
 
 /* Validation and filter review */
@@ -152,3 +146,5 @@
 .ds-tray-items{flex-wrap:nowrap;overflow-x:auto;padding:4px 2px;scrollbar-width:thin}
 .ds-tray-items>strong{flex:0 0 auto}
 .ds-chip{flex:0 0 auto;max-width:200px}
+.ds-decision-bar{display:grid;gap:6px;justify-self:center;margin:0 auto;max-width:640px;width:min(640px,calc(100% - 28px))}
+.shortlist-page-stack .ds-stack .catalogue-procurement-details{display:block!important}
