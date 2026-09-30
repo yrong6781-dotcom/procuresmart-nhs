@@ -924,6 +924,12 @@ function lh(d) {
     return "fastest-delivery";
   }
 }
+// Two-stage funnel: up to 30 first-round candidates, narrowed to a 3-8 product
+// shortlist, from which 3 go into the quote comparison.
+const FIRST_ROUND_SIZE = 30;
+const SHORTLIST_MIN = 3;
+const SHORTLIST_MAX = 8;
+const COMPARE_SIZE = 3;
 const gv = new Set(["shortlist.addProduct", "shortlist.removeProduct", "shortlist.setProducts", "shortlist.narrowDown", "cart.addProduct", "cart.removeProduct", "cart.updateQuantity", "compare.setProducts", "map.focusClinicPurchase", "map.panToCoordinates", "page.highlight", "report.generate", "approvalPack.generate"]);
 function bv(d, r) {
   return r.reduce((p, o) => {
@@ -958,6 +964,9 @@ function bv(d, r) {
       case "cart.addProduct":
         {
           const h = p.purchaseCart.find(N => N.productId === o.productId);
+          if (!h && p.purchaseCart.length >= SHORTLIST_MAX) {
+            return p;
+          }
           return {
             ...p,
             purchaseCart: h ? p.purchaseCart.map(N => N.productId === o.productId ? {
@@ -1227,7 +1236,7 @@ function _Component32({
     stage: "first-round",
     need: "",
     filters: [],
-    firstRoundProductIds: Ms.slice(0, 30).map(q => q.id),
+    firstRoundProductIds: Ms.slice(0, FIRST_ROUND_SIZE).map(q => q.id),
     narrowedProductIds: [],
     purchaseCart: [],
     shortlistIds: ["fag4212"],
@@ -1263,7 +1272,7 @@ function _Component32({
     } else if (r.need) {
       return [];
     } else {
-      return o.slice(0, 30);
+      return o.slice(0, FIRST_ROUND_SIZE);
     }
   }, [o, r.firstRoundProductIds, r.need]);
   const _ = J.useMemo(() => {
@@ -1272,7 +1281,7 @@ function _Component32({
   }, [o, r.narrowedProductIds]);
   const D = J.useCallback(async q => {
     const Y = ah(o, q);
-    const ge = Y.products.slice(0, 30).map(pe => pe.id);
+    const ge = Y.products.slice(0, FIRST_ROUND_SIZE).map(pe => pe.id);
     p(pe => ({
       ...pe,
       need: q,
@@ -1355,13 +1364,13 @@ function _Component32({
       const C = q === "shortlist" && ge.cartSelectionMode === true;
       const O = C ? lh(Y) : undefined;
       const Z = (q === "need-definition" || q === "shortlist") && re && !C;
-      const xe = be.products.slice(0, 30).map(j => j.id);
+      const xe = be.products.slice(0, FIRST_ROUND_SIZE).map(j => j.id);
       const Ne = q === "shortlist" && yv(Y);
       const v = (Z ? xe : r.firstRoundProductIds).slice(0, 3);
       p(j => {
-        const U = j.firstRoundProductIds.length ? j.firstRoundProductIds : o.slice(0, 30).map(Ie => Ie.id);
+        const U = j.firstRoundProductIds.length ? j.firstRoundProductIds : o.slice(0, FIRST_ROUND_SIZE).map(Ie => Ie.id);
         const H = Z ? xe : U;
-        const ae = q === "shortlist" && _n(Y) ? H.slice(0, 10) : Z ? [] : j.narrowedProductIds;
+        const ae = q === "shortlist" && _n(Y) ? H.slice(0, SHORTLIST_MAX) : Z ? [] : j.narrowedProductIds;
         const ce = O ? ch(j.purchaseCart, o, O) : [];
         const oe = ce.length === 3;
         const De = oe ? "comparison" : q === "shortlist" && _n(Y) ? "narrowed-cart" : j.stage;
@@ -1372,7 +1381,7 @@ function _Component32({
           quantity: 1
         }))] : j.purchaseCart;
         const ql = oe ? ce : j.selectedComparisonIds.filter(Ie => Oa.some(Hl => Hl.productId === Ie));
-        const Bn = C && !O ? "This instruction cannot be applied directly here. Please add products manually based on your requirements." : O ? oe ? `I selected the three ${Es(O)} products based on your request.` : "This instruction cannot be applied directly here. Please add products manually based on your requirements." : Ne ? `I added the top ${v.length} matching products to the shortlist.` : Z ? `I regenerated the product list based on your request with ${be.filters.length} filter${be.filters.length === 1 ? "" : "s"} and ${be.products.length} matching products.` : q === "shortlist" && _n(Y) ? "I narrowed the first-round shortlist to 10 displayed candidates. Add suitable products from the cards when you want them in the shortlist." : "I understood the request, but it did not contain a supported catalogue filter. Try a clinical area, product type, maximum price, delivery time or exclusion.";
+        const Bn = C && !O ? "This instruction cannot be applied directly here. Please add products manually based on your requirements." : O ? oe ? `I selected the three ${Es(O)} products based on your request.` : "This instruction cannot be applied directly here. Please add products manually based on your requirements." : Ne ? `I added the top ${v.length} matching products to the shortlist.` : Z ? `I regenerated the product list based on your request with ${be.filters.length} filter${be.filters.length === 1 ? "" : "s"} and ${be.products.length} matching products.` : q === "shortlist" && _n(Y) ? `I narrowed the first-round shortlist to ${SHORTLIST_MAX} displayed candidates. Keep ${SHORTLIST_MIN} to ${SHORTLIST_MAX} of them for your shortlist.` : "I understood the request, but it did not contain a supported catalogue filter. Try a clinical area, product type, maximum price, delivery time or exclusion.";
         return {
           ...j,
           need: q === "need-definition" || q === "shortlist" ? th(j.need, Y) : j.need,
@@ -1393,7 +1402,7 @@ function _Component32({
         };
       });
       w(j => {
-        const U = r.firstRoundProductIds.length ? r.firstRoundProductIds : o.slice(0, 30).map(De => De.id);
+        const U = r.firstRoundProductIds.length ? r.firstRoundProductIds : o.slice(0, FIRST_ROUND_SIZE).map(De => De.id);
         const H = ge.productId ?? U.find(De => !j.shortlistIds.includes(De));
         const ae = Ne ? [...j.purchaseCart.filter(De => !v.includes(De.productId)), ...v.map(De => ({
           productId: De,
@@ -1404,7 +1413,7 @@ function _Component32({
         return {
           ...j,
           stage: oe ? "comparison" : q === "shortlist" && _n(Y) ? "narrowed-cart" : j.stage,
-          narrowedProductIds: q === "shortlist" && _n(Y) ? (Z ? xe : U).slice(0, 10) : Z ? [] : j.narrowedProductIds,
+          narrowedProductIds: q === "shortlist" && _n(Y) ? (Z ? xe : U).slice(0, SHORTLIST_MAX) : Z ? [] : j.narrowedProductIds,
           shortlistIds: q === "shortlist" && !C && nh(Y) && H && !j.shortlistIds.includes(H) ? [...j.shortlistIds, H] : j.shortlistIds,
           purchaseCart: ae,
           selectedComparisonIds: oe ? ce : j.selectedComparisonIds.filter(De => ae.some(Re => Re.productId === De))
@@ -1461,7 +1470,7 @@ function _Component32({
     const Y = K => {
       const be = new Set([...r.firstRoundProductIds, ...r.narrowedProductIds, ...K.narrowedProductIds]);
       const re = q;
-      if (re.kind === "add" && be.has(re.productId)) {
+      if (re.kind === "add" && be.has(re.productId) && (K.purchaseCart.length < SHORTLIST_MAX || K.purchaseCart.some(C => C.productId === re.productId))) {
         const C = K.purchaseCart.find(O => O.productId === re.productId);
         return {
           ...K,
@@ -2984,7 +2993,7 @@ function _Component26({
   const _ = evidenceFor(y);
   const D = by(y);
   const B = y.verifiedReviews;
-  return <div className="page-stack peer-evidence-page"><section className="peer-product-summary" aria-label="Product evidence summary"><button className="link-button peer-back-link" type="button" onClick={() => $e(E)}><Us size={16} />{w}</button><div className="peer-summary-heading"><h1>Peer evidence for {y.name}</h1>{r.firstRoundProducts.some(P => P.id === y.id) || r.purchaseCart.some(P => P.productId === y.id) ? r.purchaseCart.some(P => P.productId === y.id) ? <div className="peer-decision"><span className="peer-decision-state"><_Component5 size={16} aria-hidden="true" />On your shortlist</span><button className="secondary" type="button" onClick={() => r.removeCartProduct(y.id)}>Remove</button></div> : <div className="peer-decision"><button className="primary" type="button" onClick={() => r.addCartProduct(y.id)}><_Component5 size={16} aria-hidden="true" />Keep on shortlist</button></div> : null}</div><div className="peer-product-identity"><div className="peer-product-image product-image"><Ul product={y} /></div><div className="peer-product-copy"><span className="soft-badge">NHS reviewed</span><h2>{y.name}</h2><p>{y.aiRationale}</p><div className="peer-category-line">{y.category} · {y.clinicalArea}</div></div><div className="peer-identity-metrics" aria-label="Product evidence metrics"><Dt label="Clinician rating" value={`${y.rating} / 5`} detail="Verified clinician score" tone="amber" /><Dt label="Verified reviews" value={`${B}`} detail="Verified peer reviews" tone="blue" /><Dt label="NHS organisations using" value={`${_.verifiedUsers}`} detail="Across PCNs and practices" tone="teal" /><Dt label="AI match" value={`${y.fitScore}%`} detail="Separate from clinical evidence" tone="green" /></div></div></section><div className="peer-evidence-content"><div className="peer-evidence-overview"><section className="peer-evidence-summary-card"><div className="peer-section-heading"><div><h2>Evidence summary</h2></div><span>{B} verified reviews</span></div><div className="peer-score-grid">{D.map(P => <div className="peer-score-row" key={P.label}><span>{P.label}</span><strong>{P.value}</strong></div>)}</div>{_.reviews[0] ? <div className="peer-key-review"><span className="peer-eyebrow">Key review</span><blockquote>“{_.reviews[0].quote}”</blockquote><small>{_.reviews[0].clinician} · {_.reviews[0].organisation}</small></div> : null}<div className="peer-review-filters" aria-label="Review themes"><span>Review themes</span><span>Clinical usefulness</span><span>Ease of adoption</span><span>Supplier reliability</span><span>Value for money</span></div></section><aside className="peer-procurement-card"><div className="peer-section-heading"><div><h2>Procurement snapshot</h2></div></div><dl className="peer-procurement-fields"><div><dt>Price per unit</dt><dd>{Xe(y.unitPrice)}</dd></div><div><dt>Pack / unit</dt><dd>{y.unitOfIssue}</dd></div><div><dt>Peer benchmark</dt><dd>{Xe(y.benchmarkLow)} – {Xe(y.benchmarkHigh)}</dd></div><div className="peer-price-range"><PriceRangeBar product={y} /></div><div><dt>Estimated annual cost</dt><dd>{Xe(y.annualCost)}</dd></div><div><dt>Lead time</dt><dd>{y.leadTime ?? "Supplier confirmation required"}</dd></div><div><dt>Catalogue source</dt><dd>{y.dataSource}</dd></div></dl><div className="peer-evidence-gaps"><strong>Evidence gaps to check</strong><ul><li>Supplier quote date is not recorded in this prototype.</li><li>Clinical outcomes are based on verified peer reports, not a formal audit.</li><li>Confirm return restrictions before final approval.</li></ul></div></aside></div><details className="peer-reviews-panel" open><summary className="peer-reviews-summary"><div className="peer-reviews-summary-title"><h2>Verified peer reviews</h2></div></summary><div className="peer-reviews-content"><div className="peer-review-list">{_.reviews.map(P => <Sy product={y} review={P} key={P.id} />)}</div></div></details><details className="regional-adoption"><summary><span>Regional adoption</span></summary><div className="regional-adoption-content"><div className="regional-adoption-stats"><strong>{_.verifiedUsers}</strong><span>NHS organisations using this product</span><strong>{_.activeLeads}</strong><span>Active leads across similar settings</span></div><div className="map-canvas regional-adoption-map">{_.pins.map(P => <span className={`map-pin ${P.tone}`} style={{
+  return <div className="page-stack peer-evidence-page"><section className="peer-product-summary" aria-label="Product evidence summary"><button className="link-button peer-back-link" type="button" onClick={() => $e(E)}><Us size={16} />{w}</button><div className="peer-summary-heading"><h1>Peer evidence for {y.name}</h1>{r.firstRoundProducts.some(P => P.id === y.id) || r.purchaseCart.some(P => P.productId === y.id) ? r.purchaseCart.some(P => P.productId === y.id) ? <div className="peer-decision"><span className="peer-decision-state"><_Component5 size={16} aria-hidden="true" />On your shortlist</span><button className="secondary" type="button" onClick={() => r.removeCartProduct(y.id)}>Remove</button></div> : <div className="peer-decision">{r.purchaseCart.length >= SHORTLIST_MAX ? <span className="peer-decision-note">Shortlist full ({SHORTLIST_MAX}). Remove one to keep this product.</span> : <button className="primary" type="button" onClick={() => r.addCartProduct(y.id)}><_Component5 size={16} aria-hidden="true" />Keep on shortlist</button>}</div> : null}</div><div className="peer-product-identity"><div className="peer-product-image product-image"><Ul product={y} /></div><div className="peer-product-copy"><span className="soft-badge">NHS reviewed</span><h2>{y.name}</h2><p>{y.aiRationale}</p><div className="peer-category-line">{y.category} · {y.clinicalArea}</div></div><div className="peer-identity-metrics" aria-label="Product evidence metrics"><Dt label="Clinician rating" value={`${y.rating} / 5`} detail="Verified clinician score" tone="amber" /><Dt label="Verified reviews" value={`${B}`} detail="Verified peer reviews" tone="blue" /><Dt label="NHS organisations using" value={`${_.verifiedUsers}`} detail="Across PCNs and practices" tone="teal" /><Dt label="AI match" value={`${y.fitScore}%`} detail="Separate from clinical evidence" tone="green" /></div></div></section><div className="peer-evidence-content"><div className="peer-evidence-overview"><section className="peer-evidence-summary-card"><div className="peer-section-heading"><div><h2>Evidence summary</h2></div><span>{B} verified reviews</span></div><div className="peer-score-grid">{D.map(P => <div className="peer-score-row" key={P.label}><span>{P.label}</span><strong>{P.value}</strong></div>)}</div>{_.reviews[0] ? <div className="peer-key-review"><span className="peer-eyebrow">Key review</span><blockquote>“{_.reviews[0].quote}”</blockquote><small>{_.reviews[0].clinician} · {_.reviews[0].organisation}</small></div> : null}<div className="peer-review-filters" aria-label="Review themes"><span>Review themes</span><span>Clinical usefulness</span><span>Ease of adoption</span><span>Supplier reliability</span><span>Value for money</span></div></section><aside className="peer-procurement-card"><div className="peer-section-heading"><div><h2>Procurement snapshot</h2></div></div><dl className="peer-procurement-fields"><div><dt>Price per unit</dt><dd>{Xe(y.unitPrice)}</dd></div><div><dt>Pack / unit</dt><dd>{y.unitOfIssue}</dd></div><div><dt>Peer benchmark</dt><dd>{Xe(y.benchmarkLow)} – {Xe(y.benchmarkHigh)}</dd></div><div className="peer-price-range"><PriceRangeBar product={y} /></div><div><dt>Estimated annual cost</dt><dd>{Xe(y.annualCost)}</dd></div><div><dt>Lead time</dt><dd>{y.leadTime ?? "Supplier confirmation required"}</dd></div><div><dt>Catalogue source</dt><dd>{y.dataSource}</dd></div></dl><div className="peer-evidence-gaps"><strong>Evidence gaps to check</strong><ul><li>Supplier quote date is not recorded in this prototype.</li><li>Clinical outcomes are based on verified peer reports, not a formal audit.</li><li>Confirm return restrictions before final approval.</li></ul></div></aside></div><details className="peer-reviews-panel" open><summary className="peer-reviews-summary"><div className="peer-reviews-summary-title"><h2>Verified peer reviews</h2></div></summary><div className="peer-reviews-content"><div className="peer-review-list">{_.reviews.map(P => <Sy product={y} review={P} key={P.id} />)}</div></div></details><details className="regional-adoption"><summary><span>Regional adoption</span></summary><div className="regional-adoption-content"><div className="regional-adoption-stats"><strong>{_.verifiedUsers}</strong><span>NHS organisations using this product</span><strong>{_.activeLeads}</strong><span>Active leads across similar settings</span></div><div className="map-canvas regional-adoption-map">{_.pins.map(P => <span className={`map-pin ${P.tone}`} style={{
               left: `${P.x}%`,
               top: `${P.y}%`
             }} key={`${y.id}-${P.label}`}>{P.label}</span>)}<div className="implementation-count"><strong>{_.activeLeads}</strong><span>Active leads</span></div></div></div></details></div></div>;
@@ -3073,8 +3082,10 @@ function DecisionStack({
   const current = queue[0];
   const busy = motion !== null;
   const keptCount = keptProducts.length;
+  const shortlistFull = keptCount >= SHORTLIST_MAX;
+  const shortlistReady = keptCount >= SHORTLIST_MIN;
   function decide(kind) {
-    if (!current || busy) {
+    if (!current || busy || kind === "keep" && shortlistFull) {
       return;
     }
     const id = current.id;
@@ -3106,7 +3117,7 @@ function DecisionStack({
     return () => window.removeEventListener("keydown", onKey);
   });
   const lastProduct = lastAction ? [...keptProducts, ...queue].find(p => p.id === lastAction.id) ?? lastAction.product : null;
-  return <section className="product-stack-panel ds-panel" aria-busy={busy} aria-label="Screen candidate products">{current ? <div className={`ds-stack ${queue.length > 2 ? "has-two-behind" : queue.length > 1 ? "has-one-behind" : ""}`}><Ny product={current} hideMeta={true} transitionClass={motion ?? undefined} onViewPeerEvidence={onViewPeerEvidence} metrics={<J.Fragment><DecisionMetrics product={current} /><div className="ds-decision-row"><button className="ds-skip" disabled={busy} type="button" onClick={() => decide("skip")}><Fv size={18} aria-hidden="true" />Skip<span className="visually-hidden"> {current.name}</span><kbd aria-hidden="true">←</kbd></button><button className="ds-keep" disabled={busy} type="button" onClick={() => decide("keep")}><_Component5 size={18} aria-hidden="true" />Keep<span className="visually-hidden"> {current.name}</span><kbd aria-hidden="true">→</kbd></button></div></J.Fragment>} facts={<J.Fragment><Bt label="Category" value={current.category} /><Bt label="Clinical area" value={current.clinicalArea} /><Bt label="Size" value={current.size} /><Bt label="Product type" value={current.productType} /></J.Fragment>} actions={<div className="ds-card-actions"><button className="catalogue-card-link ds-peer-link" type="button" onClick={() => onViewPeerEvidence(current.id)}><span>View peer review</span></button></div>} /></div> : <div className="ds-done"><_Component5 size={28} aria-hidden="true" /><h2>{total ? `You've reviewed all ${total} products` : "No products to review"}</h2><p>{keptCount >= 3 ? `You kept ${keptCount}. Review your shortlist to compare them.` : `Keep at least 3 products to compare. You kept ${keptCount}.`}</p>{skippedCount > 0 ? <button className="secondary" type="button" onClick={onRestoreSkipped}><Gv size={16} aria-hidden="true" />Review {skippedCount} skipped {skippedCount === 1 ? "product" : "products"} again</button> : null}</div>}<p className="ds-toast" aria-live="polite">{lastAction && lastProduct ? <J.Fragment>{lastAction.kind === "keep" ? "Kept" : "Skipped"} {lastProduct.name}.<button className="link-button" type="button" onClick={onUndo}>Undo</button></J.Fragment> : null}</p><div className="stack-action-bar ds-tray"><div className="ds-tray-items" aria-label="Your shortlist"><strong>Shortlist ({keptCount})</strong>{keptCount === 0 ? <span className="ds-tray-empty">Products you keep appear here</span> : keptProducts.map(p => <button className="ds-chip" key={p.id} type="button" onClick={() => onRemoveKept(p.id)} aria-label={`Remove ${p.name} from shortlist`}><span>{p.name}</span><em>{Xe(p.unitPrice)}</em><Fv size={14} aria-hidden="true" /></button>)}</div><button aria-describedby={keptCount < 3 ? "product-list-requirement" : undefined} className={`purchasing-list-entry ${keptCount >= 3 ? "ready" : ""}`} disabled={keptCount < 3} type="button" onClick={onViewPurchasingList}><strong>Review shortlist · {keptCount < 3 ? `${keptCount}/3` : `${keptCount} selected`}</strong>{keptCount < 3 ? <small id="product-list-requirement">Keep at least three products to compare.</small> : <small>Compare selected products.</small>}<span aria-hidden="true">{keptCount}</span></button></div></section>;
+  return <section className="product-stack-panel ds-panel" aria-busy={busy} aria-label="Screen candidate products">{current ? <div className={`ds-stack ${queue.length > 2 ? "has-two-behind" : queue.length > 1 ? "has-one-behind" : ""}`}><Ny product={current} hideMeta={true} transitionClass={motion ?? undefined} onViewPeerEvidence={onViewPeerEvidence} metrics={<J.Fragment><DecisionMetrics product={current} /><div className="ds-decision-row"><button className="ds-skip" disabled={busy} type="button" onClick={() => decide("skip")}><Fv size={18} aria-hidden="true" />Skip<span className="visually-hidden"> {current.name}</span><kbd aria-hidden="true">←</kbd></button><button className="ds-keep" disabled={busy || shortlistFull} title={shortlistFull ? `Your shortlist has ${SHORTLIST_MAX} products. Remove one to keep another.` : undefined} type="button" onClick={() => decide("keep")}><_Component5 size={18} aria-hidden="true" />Keep<span className="visually-hidden"> {current.name}</span><kbd aria-hidden="true">→</kbd></button></div>{shortlistFull ? <p className="ds-full-note" role="status">Your shortlist is full at {SHORTLIST_MAX}. Review it now, or remove one to keep another.</p> : null}</J.Fragment>} facts={<J.Fragment><Bt label="Category" value={current.category} /><Bt label="Clinical area" value={current.clinicalArea} /><Bt label="Size" value={current.size} /><Bt label="Product type" value={current.productType} /></J.Fragment>} actions={<div className="ds-card-actions"><button className="catalogue-card-link ds-peer-link" type="button" onClick={() => onViewPeerEvidence(current.id)}><span>View peer review</span></button></div>} /></div> : <div className="ds-done"><_Component5 size={28} aria-hidden="true" /><h2>{total ? `You've reviewed all ${total} products` : "No products to review"}</h2><p>{shortlistReady ? `You kept ${keptCount}. Review your shortlist and choose ${COMPARE_SIZE} to compare.` : `Keep at least ${SHORTLIST_MIN} products for your shortlist. You kept ${keptCount}.`}</p>{skippedCount > 0 ? <button className="secondary" type="button" onClick={onRestoreSkipped}><Gv size={16} aria-hidden="true" />Review {skippedCount} skipped {skippedCount === 1 ? "product" : "products"} again</button> : null}</div>}<p className="ds-toast" aria-live="polite">{lastAction && lastProduct ? <J.Fragment>{lastAction.kind === "keep" ? "Kept" : "Skipped"} {lastProduct.name}.<button className="link-button" type="button" onClick={onUndo}>Undo</button></J.Fragment> : null}</p><div className="stack-action-bar ds-tray"><div className="ds-tray-items" aria-label="Your shortlist"><strong>Shortlist ({keptCount}/{SHORTLIST_MAX})</strong>{keptCount === 0 ? <span className="ds-tray-empty">Products you keep appear here</span> : keptProducts.map(p => <button className="ds-chip" key={p.id} type="button" onClick={() => onRemoveKept(p.id)} aria-label={`Remove ${p.name} from shortlist`}><span>{p.name}</span><em>{Xe(p.unitPrice)}</em><Fv size={14} aria-hidden="true" /></button>)}</div><button aria-describedby={shortlistReady ? undefined : "product-list-requirement"} className={`purchasing-list-entry ${shortlistReady ? "ready" : ""}`} disabled={!shortlistReady} type="button" onClick={onViewPurchasingList}><strong>Review shortlist · {shortlistReady ? `${keptCount} kept` : `${keptCount}/${SHORTLIST_MIN}`}</strong>{shortlistReady ? <small>Choose {COMPARE_SIZE} to compare.</small> : <small id="product-list-requirement">Keep {SHORTLIST_MIN} to {SHORTLIST_MAX} products, then choose {COMPARE_SIZE} to compare.</small>}<span aria-hidden="true">{keptCount}</span></button></div></section>;
 }
 function DecisionMetrics({
   product: p
@@ -3186,7 +3197,7 @@ function Ay({
     const G = D.has($) ? E.filter(k => k !== $) : [...E, $].slice(0, 3);
     N(G);
   }
-  return <section className="purchasing-list-workspace" aria-label="Selected products"><div className="purchasing-list-header"><button className="link-button" type="button" onClick={r}><Ds size={18} />Back to candidate products</button><h1>Selected products</h1><span /></div><div className="purchasing-list-note"><Xv size={18} /><p>Review your shortlist, update quantities, then choose three products to compare.</p></div><div className="cart-list">{_.length === 0 ? <div className="empty-cart-state"><strong>Your shortlist is empty.</strong><p>Go back to candidate products and add at least three suitable products to compare.</p><button className="secondary" type="button" onClick={r}>Back to candidate products</button></div> : null}{_.map(({
+  return <section className="purchasing-list-workspace" aria-label="Selected products"><div className="purchasing-list-header"><button className="link-button" type="button" onClick={r}><Ds size={18} />Back to candidate products</button><h1>Selected products</h1><span /></div><div className="purchasing-list-note"><Xv size={18} /><p>Round 2: from your {d.length} shortlisted products, update quantities and choose {COMPARE_SIZE} to compare.</p></div><div className="cart-list">{_.length === 0 ? <div className="empty-cart-state"><strong>Your shortlist is empty.</strong><p>Go back to candidate products and add at least three suitable products to compare.</p><button className="secondary" type="button" onClick={r}>Back to candidate products</button></div> : null}{_.map(({
         item: $,
         product: G
       }) => G ? <article className={`cart-row ${D.has(G.id) ? "selected" : ""}`} key={G.id}><div className="cart-product-thumb"><Ul product={G} /></div><div className="cart-product-copy"><h2>{G.name}</h2><p>{G.size}</p><dl><div><dt>MPC:</dt><dd>{G.mpc}</dd></div><div><dt>GTIN:</dt><dd>{G.gtin}</dd></div><div><dt>Supplier:</dt><dd>{G.supplier}</dd></div></dl></div><div className="cart-price"><strong>{Xe(G.unitPrice)}</strong><span>excl. VAT</span></div><div className="cart-quantity" role="group" aria-label={`Quantity for ${G.name}`}><button type="button" aria-label="Decrease quantity" disabled={$.quantity <= 1} onClick={() => o(G.id, $.quantity - 1)}><Bv size={16} /></button><strong aria-live="polite">{$.quantity}</strong><button type="button" aria-label="Increase quantity" onClick={() => o(G.id, $.quantity + 1)}><Yv size={16} /></button></div><label className={`cart-compare-toggle ${D.has(G.id) ? "checked" : ""} ${!D.has(G.id) && selectionFull ? "is-full" : ""}`} title={!D.has(G.id) && selectionFull ? "Three products are already selected. Untick one first." : undefined}><input type="checkbox" checked={D.has(G.id)} disabled={!D.has(G.id) && selectionFull} onChange={() => P(G.id)} /><span>{D.has(G.id) ? "In comparison" : "Add to comparison"}</span></label><button className="ghost icon-only cart-delete" aria-label={`Remove ${G.name} from shortlist`} title="Remove from shortlist" type="button" onClick={() => h(G.id)}><$v size={18} /></button></article> : null)}</div><div className="purchasing-list-footer"><button className="primary" disabled={E.length < 3} type="button" onClick={p}>{E.length < 3 ? `Select ${3 - E.length} more to compare` : "Compare 3 selected products"}</button><div><strong>Total {Xe(totalValue)} <small>excl. VAT</small></strong><span>{`${B} ${B === 1 ? "item" : "items"} · ${E.length} / 3 selected for comparison`}</span></div></div></section>;
@@ -3271,7 +3282,7 @@ function Ty({
     }
   }
   const W = G && !_;
-  return <div className="page-stack shortlist-page-stack">{W ? null : <J.Fragment><div className={`shortlist-workbench-header ${B === "detail" ? "detail-page-header" : ""}`}>{B === "detail" ? <div className="detail-page-heading"><button className="link-button" type="button" onClick={X}><Us size={16} />Back to candidate products</button><div className="shortlist-title"><h1>Product detail</h1></div></div> : <J.Fragment><div className="shortlist-title"><h1>Candidate products</h1><p className="shortlist-task">Keep the products worth comparing and skip the rest. You need at least 3.</p></div><div className="ds-progress" aria-label="Screening progress"><p><span>Reviewed <strong>{reviewedCount}</strong> of {N.length}</span><span>Kept <strong>{r.purchaseCart.length}</strong></span></p><div className="ds-progress-bar" aria-hidden="true"><span style={{ width: `${N.length ? reviewedCount / N.length * 100 : 0}%` }} /></div></div></J.Fragment>}</div></J.Fragment>}<div className="shortlist-layout">{W ? <Ay cart={r.purchaseCart} onBack={() => {
+  return <div className="page-stack shortlist-page-stack">{W ? null : <J.Fragment><div className={`shortlist-workbench-header ${B === "detail" ? "detail-page-header" : ""}`}>{B === "detail" ? <div className="detail-page-heading"><button className="link-button" type="button" onClick={X}><Us size={16} />Back to candidate products</button><div className="shortlist-title"><h1>Product detail</h1></div></div> : <J.Fragment><div className="shortlist-title"><h1>Candidate products</h1><p className="shortlist-task">Round 1: keep the {SHORTLIST_MIN} to {SHORTLIST_MAX} products worth a closer look, and skip the rest.</p></div><div className="ds-progress" aria-label="Screening progress"><p><span>Reviewed <strong>{reviewedCount}</strong> of {N.length}</span><span>Kept <strong>{r.purchaseCart.length}</strong> / {SHORTLIST_MIN}–{SHORTLIST_MAX}</span></p><div className="ds-progress-bar" aria-hidden="true"><span style={{ width: `${N.length ? reviewedCount / N.length * 100 : 0}%` }} /></div></div></J.Fragment>}</div></J.Fragment>}<div className="shortlist-layout">{W ? <Ay cart={r.purchaseCart} onBack={() => {
         k(false);
         $e("/shortlist");
       }} onQuantityChange={(le, q) => {

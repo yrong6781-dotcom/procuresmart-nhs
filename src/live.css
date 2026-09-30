@@ -146,3 +146,9 @@
 .approval-next-step{color:var(--muted);flex:1 1 auto;font-size:13px;margin:0}
 .progress-step:disabled,.progress-step.locked,.progress-step:disabled span,.progress-step.locked span{color:#5f6b7a}
 .progress-step:disabled span,.progress-step.locked span{color:#525d6a}
+.ds-full-note{color:#7a4b00;font-size:13px;font-weight:700;margin:0;text-align:center}
+.peer-decision-note{color:#7a4b00;font-size:13px;font-weight:700}
+/* Keep the tray to one row so a full 8-product shortlist never squeezes the card */
+.ds-tray-items{flex-wrap:nowrap;overflow-x:auto;padding:4px 2px;scrollbar-width:thin}
+.ds-tray-items>strong{flex:0 0 auto}
+.ds-chip{flex:0 0 auto;max-width:200px}
