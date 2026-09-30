@@ -138,3 +138,22 @@
 /* Selected products: total on the left, compare action in the bottom-right corner */
 .purchasing-list-footer{display:flex!important;justify-content:space-between}
 .purchasing-list-footer .primary{flex:0 0 auto;margin-left:auto;min-width:280px}
+
+/* ---- Buttons: one corner radius for text buttons, one size for primary ---- */
+:root{--btn-radius:8px;--btn-primary-height:44px}
+.primary,.secondary,.ghost:not(.icon-only),.catalogue-card-link,.purchasing-list-entry,.stack-pill,.cart-select,.filter-actions button,.filter-panel-actions button,.peer-decision .primary,.peer-decision .secondary,.ds-done .secondary,.review-action-row button,.ai-inline-actions button,.detail-actions button,.approval-footer-actions button,.comparison-actions button,.intake-submit,.pdf-modal-actions .primary{border-radius:var(--btn-radius)!important}
+/* Primary actions share one height, padding and type size */
+button.primary,a.primary,.purchasing-list-entry{align-items:center;display:inline-flex;font-size:15px!important;font-weight:800;gap:8px;height:var(--btn-primary-height)!important;justify-content:center;line-height:1.2;min-height:var(--btn-primary-height)!important;padding:0 20px!important;width:auto}
+.purchasing-list-entry strong{font-size:15px!important;line-height:1.2}
+.purchasing-list-entry small{border:0;clip:rect(0 0 0 0);height:1px;margin:-1px;overflow:hidden;padding:0;position:absolute;white-space:nowrap;width:1px}
+.purchasing-list-entry>span{height:26px!important;right:-10px!important;top:-12px!important;width:26px!important}
+.shortlist-page-stack .ds-tray{grid-template-columns:auto;justify-content:center}
+/* Selected products footer: total and the Compare action together on the right */
+.purchasing-list-footer{gap:24px;justify-content:flex-end!important}
+.purchasing-list-footer>div{text-align:right}
+.purchasing-list-footer .primary{margin-left:0;min-width:0}
+/* Action rows: buttons size to their label and sit on the right */
+.filter-panel-actions{display:flex!important;gap:12px;justify-content:flex-end}
+.filter-panel-actions button,.comparison-actions button,.approval-footer-actions button{flex:0 0 auto;width:auto!important}
+.filter-panel-actions .secondary,.approval-footer-actions .secondary{height:var(--btn-primary-height);min-height:var(--btn-primary-height);padding:0 18px}
+.filter-panel-actions+.action-helper,.filter-panel-actions~.action-helper{text-align:right}
