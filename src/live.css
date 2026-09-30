@@ -79,3 +79,13 @@
 .clarification-workspace .filter-list{max-height:none!important;overflow:visible!important}
 .clarification-workspace .ai-chat-compact{min-height:420px}
 }
+
+/* Selected products: comparison toggle replaces the two ambiguous buttons */
+.cart-compare-toggle{align-items:center;background:#fff;border:1px solid #b9d4f5;border-radius:10px;color:#075fda;cursor:pointer;display:inline-flex;font-size:14px;font-weight:800;gap:10px;min-height:44px;padding:0 14px;white-space:nowrap}
+.cart-compare-toggle input{accent-color:#075fda;cursor:pointer;height:18px;margin:0;width:18px}
+.cart-compare-toggle.checked{background:#075fda;border-color:#075fda;color:#fff}
+.cart-compare-toggle.checked input{accent-color:#fff}
+.cart-compare-toggle.is-full{cursor:not-allowed;opacity:.55}
+.cart-compare-toggle:focus-within{outline:3px solid #005eb866;outline-offset:2px}
+.cart-quantity button:disabled{cursor:not-allowed;opacity:.4}
+.purchasing-list-footer strong small{color:var(--muted);font-size:12px;font-weight:600}
