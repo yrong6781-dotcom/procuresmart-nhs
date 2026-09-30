@@ -1290,13 +1290,8 @@ function _Component32({
       narrowedProductIds: [],
       purchaseCart: [],
       stage: "first-round",
-      messages: [{
-        role: "user",
-        content: q
-      }, {
-        role: "assistant",
-        content: `I generated ${Y.filters.length} structured filter${Y.filters.length === 1 ? "" : "s"} and found ${Y.products.length} matching catalogue items. Confirm or refine the filters before continuing.`
-      }]
+      // The assistant only speaks when the user asks something.
+      messages: []
     }));
     w(pe => ({
       ...pe,
@@ -1619,6 +1614,7 @@ function _Component32({
     products: o,
     firstRoundProducts: y,
     narrowedProducts: _,
+    need: r.need,
     needFilters: r.filters,
     messages: r.messages,
     approvalPack: r.approvalPack,
@@ -2427,10 +2423,7 @@ function _Component8({
   const y = h.messages;
   const _ = r === "shortlist" && h.stage === "first-round" ? "Review the first-round shortlist. Ask me to narrow down when you want a smaller candidate set." : r === "shortlist" && h.stage === "narrowed-cart" ? "I have narrowed the shortlist. Add suitable products to the shortlist before choosing three for comparison." : r === "shortlist" && h.stage === "comparison" ? "Three products are selected for evidence comparison." : p.primaryMessage;
   const D = Un(d) ?? p.productCta?.productId ?? h.firstRoundProducts[0]?.id ?? "fag4212";
-  const B = y.length ? y : _ ? [{
-    role: "assistant",
-    content: _
-  }] : [];
+  const B = y;
   const P = B.map(Q => Q.role).lastIndexOf("assistant");
   const G = (h.selectedComparisonIds.length >= 3 ? h.selectedComparisonIds.slice(0, 3) : h.purchaseCart.slice(0, 3).map(Q => Q.productId)).map(Q => h.products.find(W => W.id === Q)).filter(Q => Q !== undefined);
   const k = G.length >= 3 ? G : h.firstRoundProducts.slice(0, 3);
@@ -2576,7 +2569,7 @@ function _Component28() {
   const choseDifferently = !!(R && recommended && recommended.id !== R.id);
   const [activeSection, setActiveSection] = J.useState(choseDifferently ? 6 : 4);
   const [decisionReason, setDecisionReason] = J.useState("");
-  const needText = d.messages.find(m => m.role === "user")?.content ?? "";
+  const needText = d.need ?? "";
   const cartProducts = d.purchaseCart.map(c => ({ ...c, product: d.products.find(q => q.id === c.productId) })).filter(c => c.product);
   const evidence = R ? evidenceFor(R) : null;
   const checks = [
@@ -3193,14 +3186,13 @@ function Ay({
   const D = new Set(E);
   const B = d.reduce(($, G) => $ + G.quantity, 0);
   const totalValue = _.reduce((sum, { item, product }) => sum + product.unitPrice * item.quantity, 0);
-  const selectionFull = E.length >= 3;
   J.useEffect(() => {
     if (!w.current) {
       w.current = true;
-      if (d.length === 3) {
-        N(d.map($ => $.productId));
-      } else if (d.length > 3 && E.length > 0) {
-        N([]);
+      // Pre-select the first three so users only change what they need to.
+      const inCart = E.filter($ => d.some(G => G.productId === $));
+      if (inCart.length === 0 && d.length >= COMPARE_SIZE) {
+        N(d.slice(0, COMPARE_SIZE).map($ => $.productId));
       }
     }
   }, [d, N, E.length]);
@@ -3211,7 +3203,7 @@ function Ay({
   return <section className="purchasing-list-workspace" aria-label="Selected products"><div className="purchasing-list-header"><button className="link-button" type="button" onClick={r}><Ds size={18} />Back to candidate products</button><h1>Selected products</h1><span /></div><div className="purchasing-list-note"><Xv size={18} /><p>Round 2: from your {d.length} shortlisted products, update quantities and choose {COMPARE_SIZE} to compare.</p></div><div className="cart-list">{_.length === 0 ? <div className="empty-cart-state"><strong>Your shortlist is empty.</strong><p>Go back to candidate products and add at least three suitable products to compare.</p><button className="secondary" type="button" onClick={r}>Back to candidate products</button></div> : null}{_.map(({
         item: $,
         product: G
-      }) => G ? <article className={`cart-row ${D.has(G.id) ? "selected" : ""}`} key={G.id}><div className="cart-product-thumb"><Ul product={G} /></div><div className="cart-product-copy"><h2>{G.name}</h2><p>{G.size}</p><dl><div><dt>MPC:</dt><dd>{G.mpc}</dd></div><div><dt>GTIN:</dt><dd>{G.gtin}</dd></div><div><dt>Supplier:</dt><dd>{G.supplier}</dd></div></dl></div><div className="cart-price"><strong>{Xe(G.unitPrice)}</strong><span>excl. VAT</span></div><div className="cart-quantity" role="group" aria-label={`Quantity for ${G.name}`}><button type="button" aria-label="Decrease quantity" disabled={$.quantity <= 1} onClick={() => o(G.id, $.quantity - 1)}><Bv size={16} /></button><strong aria-live="polite">{$.quantity}</strong><button type="button" aria-label="Increase quantity" onClick={() => o(G.id, $.quantity + 1)}><Yv size={16} /></button></div><label className={`cart-compare-toggle ${D.has(G.id) ? "checked" : ""} ${!D.has(G.id) && selectionFull ? "is-full" : ""}`} title={!D.has(G.id) && selectionFull ? "Three products are already selected. Untick one first." : undefined}><input type="checkbox" checked={D.has(G.id)} disabled={!D.has(G.id) && selectionFull} onChange={() => P(G.id)} /><span>{D.has(G.id) ? "In comparison" : "Add to comparison"}</span></label><button className="ghost icon-only cart-delete" aria-label={`Remove ${G.name} from shortlist`} title="Remove from shortlist" type="button" onClick={() => h(G.id)}><$v size={18} /></button></article> : null)}</div><div className="purchasing-list-footer"><div><strong>Total {Xe(totalValue)} <small>excl. VAT</small></strong><span>{`${B} ${B === 1 ? "item" : "items"} · ${E.length} / 3 selected for comparison`}</span></div><button className="primary" disabled={E.length < 3} type="button" onClick={p}>{E.length < 3 ? `Select ${3 - E.length} more to compare` : "Compare 3 selected products"}</button></div></section>;
+      }) => G ? <article className={`cart-row ${D.has(G.id) ? "selected" : ""}`} key={G.id}><div className="cart-product-thumb"><Ul product={G} /></div><div className="cart-product-copy"><h2>{G.name}</h2><p>{G.size}</p><dl><div><dt>MPC:</dt><dd>{G.mpc}</dd></div><div><dt>GTIN:</dt><dd>{G.gtin}</dd></div><div><dt>Supplier:</dt><dd>{G.supplier}</dd></div></dl></div><div className="cart-price"><strong>{Xe(G.unitPrice)}</strong><span>excl. VAT</span></div><div className="cart-quantity" aria-label={`Quantity for ${G.name}`}><button type="button" onClick={() => o(G.id, $.quantity - 1)}><Bv size={16} /></button><strong>{$.quantity}</strong><button type="button" onClick={() => o(G.id, $.quantity + 1)}><Yv size={16} /></button></div><button className={D.has(G.id) ? "secondary cart-select" : "primary cart-select"} type="button" onClick={() => P(G.id)}>{D.has(G.id) ? "Remove selection" : "Select for comparison"}</button><button className="ghost icon-only cart-delete" aria-label={`Remove ${G.name}`} type="button" onClick={() => h(G.id)}><$v size={18} /></button></article> : null)}</div><div className="purchasing-list-footer"><div><strong>Total {Xe(totalValue)} <small>excl. VAT</small></strong><span>{`${B} ${B === 1 ? "item" : "items"} · ${E.length} / 3 selected for comparison`}</span></div><button className="primary" disabled={E.length < 3} type="button" onClick={p}>{E.length < 3 ? `Select ${3 - E.length} more to compare` : "Compare 3 selected products"}</button></div></section>;
 }
 function Ty({
   pathname: d
