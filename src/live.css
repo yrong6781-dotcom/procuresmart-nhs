@@ -3,3 +3,52 @@
 /* Recommendation reason shown under the compare product chips */
 .compare-recommendation-note{align-items:flex-start;background:var(--surface-soft);border:1px solid var(--line);border-radius:10px;color:var(--ink);display:flex;font-size:14px;gap:8px;line-height:1.45;margin:0;padding:10px 14px}
 .compare-recommendation-note svg{color:var(--nhs-blue);flex:none;margin-top:2px}
+
+/* Shortlist screening (decision stack). Uses the site's existing tokens. */
+.visually-hidden{border:0;clip:rect(0 0 0 0);height:1px;margin:-1px;overflow:hidden;padding:0;position:absolute;white-space:nowrap;width:1px}
+.ds-progress{display:grid;gap:6px;min-width:240px}
+.ds-progress p{color:var(--nhs-blue-dark);display:flex;font-size:15px;gap:18px;justify-content:flex-end;margin:0}
+.ds-progress strong{font-weight:800}
+.ds-progress-bar{background:#e3ebf6;border-radius:999px;height:6px;overflow:hidden}
+.ds-progress-bar span{background:#075fda;border-radius:999px;display:block;height:100%;transition:width .2s ease}
+.shortlist-page-stack .ds-panel{display:grid;gap:8px;grid-template-rows:minmax(0,1fr) auto auto;min-height:0}
+.ds-stack{display:grid;justify-items:center;min-height:0;overflow-y:auto;padding:12px 10px 22px;position:relative}
+.ds-stack .active-card{margin-bottom:0;position:relative;z-index:3}
+.ds-stack.has-one-behind .active-card,.ds-stack.has-two-behind .active-card{box-shadow:0 7px 0 -1px #fff,0 7px 0 0 #dce6f4}
+.ds-stack.has-two-behind .active-card{box-shadow:0 7px 0 -1px #fff,0 7px 0 0 #dce6f4,0 14px 0 -2px #fff,0 14px 0 -1px #e6edf7}
+.ds-metrics{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr));margin:2px 0 0}
+.ds-metrics>div{background:var(--surface-soft);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.ds-metrics dt{color:var(--muted);font-size:12px;font-weight:700}
+.ds-metrics dd{color:var(--nhs-blue-dark);font-size:20px;font-weight:800;line-height:1.2;margin:2px 0 0}
+.ds-metrics dd small{color:var(--muted);font-size:12px;font-weight:600}
+.ds-metrics .ds-sub{color:var(--muted);font-size:12px;font-weight:500}
+.ds-price-tag{border-radius:6px;display:inline-block;font-size:12px!important;font-weight:700!important;padding:1px 6px}
+.ds-price-tag.within{background:#e7f0fd;color:#0b4a9e}
+.ds-price-tag.below{background:#dff8e7;color:#11692f}
+.ds-price-tag.above{background:#fff1d6;color:#7a4b00}
+.ds-card-actions{display:grid;gap:10px;grid-template-columns:1fr 1fr}
+.ds-card-actions .ds-peer-link{grid-column:1 / -1;min-height:36px!important;height:auto!important}
+.ds-skip,.ds-keep{align-items:center;border-radius:999px;display:inline-flex;font-size:16px;font-weight:800;gap:8px;justify-content:center;min-height:48px;padding:0 18px}
+.ds-skip{background:#fff;border:1px solid #b9d4f5;color:#075fda}
+.ds-skip:hover{background:#eef6ff}
+.ds-keep{background:#075fda;border:1px solid #075fda;color:#fff}
+.ds-keep:hover{background:#004f9e;border-color:#004f9e}
+.ds-skip:focus-visible,.ds-keep:focus-visible,.ds-chip:focus-visible{outline:3px solid #005eb866;outline-offset:2px}
+.ds-skip:disabled,.ds-keep:disabled{cursor:wait;opacity:.7}
+.ds-card-actions kbd{border:1px solid currentColor;border-radius:4px;font-family:inherit;font-size:11px;font-weight:700;line-height:1;opacity:.7;padding:2px 4px}
+.ds-toast{align-items:center;color:var(--nhs-blue-dark);display:flex;font-size:14px;gap:8px;justify-content:center;margin:0;min-height:22px}
+.ds-toast .link-button{font-weight:800;padding:0}
+.ds-done{align-content:center;background:#fff;border:1px solid #dce6f4;border-radius:14px;color:var(--nhs-blue-dark);display:grid;gap:8px;justify-items:center;margin:12px auto;max-width:560px;padding:32px 24px;text-align:center}
+.ds-done svg{color:var(--green)}
+.ds-done h2{font-size:22px;margin:0}
+.ds-done p{color:var(--muted);margin:0 0 8px}
+.ds-done .secondary{align-items:center;border-radius:999px;display:inline-flex;gap:8px;min-height:44px;padding:0 18px}
+.shortlist-page-stack .ds-tray{align-items:center;display:grid;gap:14px;grid-template-columns:minmax(0,1fr) minmax(0,360px)}
+.ds-tray-items{align-items:center;display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.ds-tray-items>strong{color:var(--nhs-blue-dark);font-size:14px;margin-right:4px}
+.ds-tray-empty{color:var(--muted);font-size:13px}
+.ds-chip{align-items:center;background:#eef6ff;border:1px solid #b9d4f5;border-radius:999px;color:var(--nhs-blue-dark);display:inline-flex;font-size:13px;gap:6px;max-width:260px;min-height:32px;padding:0 10px}
+.ds-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ds-chip em{color:#075fda;font-style:normal;font-weight:800}
+.ds-chip:hover{background:#dfeeff}
+@media(max-width:760px){.ds-metrics{grid-template-columns:1fr}.shortlist-page-stack .ds-tray{grid-template-columns:1fr}.ds-progress p{justify-content:flex-start}}

@@ -2931,12 +2931,81 @@ function Cy({
   }
   return <section className="product-stack-panel" aria-busy={F} aria-label="Candidate products carousel"><div className={`product-stack ${F ? "transitioning-product" : ""}`}><_Component22 disabled={F} onSelect={() => ye(G, "left")} product={R[G]} side="left" /><Ny onViewPeerEvidence={h} product={$} transitionClass={B ?? undefined} /><_Component22 disabled={F} onSelect={() => ye(k, "right")} product={R[k]} side="right" /></div><div className="stack-action-bar"><button className={`stack-pill ${E.includes($.id) ? "primary" : "secondary stack-pill-unselected"}`} disabled={te} type="button" onClick={() => o($.id)}><span><strong>{E.includes($.id) ? _ : w}</strong><small>{E.includes($.id) ? D : y}</small></span></button><button aria-describedby={r < 3 ? "product-list-requirement" : undefined} className={`purchasing-list-entry ${r >= 3 ? "ready" : ""}`} disabled={r < 3} type="button" onClick={N}><strong>Review shortlist · {r < 3 ? `${r}/3` : `${r} selected`}</strong>{r < 3 ? <small id="product-list-requirement">Add at least three products to compare.</small> : <small>Compare selected products.</small>}<span aria-label={`${r} products selected`}>{r}</span></button></div></section>;
 }
+// Screening one product at a time: every card gets an explicit Keep or Skip,
+// so the first round actually narrows the list. Kept products go to the cart.
+function priceTag(p) {
+  if (p.unitPrice > p.benchmarkHigh) return { tone: "above", label: "Above peer range" };
+  if (p.unitPrice < p.benchmarkLow) return { tone: "below", label: "Below peer range" };
+  return { tone: "within", label: "Within peer range" };
+}
+function DecisionStack({
+  queue,
+  total,
+  keptProducts,
+  skippedCount,
+  lastAction,
+  onKeep,
+  onSkip,
+  onUndo,
+  onRemoveKept,
+  onRestoreSkipped,
+  onViewPeerEvidence,
+  onViewPurchasingList
+}) {
+  const [motion, setMotion] = J.useState(null);
+  const current = queue[0];
+  const busy = motion !== null;
+  const keptCount = keptProducts.length;
+  function decide(kind) {
+    if (!current || busy) {
+      return;
+    }
+    const id = current.id;
+    setMotion(kind === "keep" ? "exit-right" : "exit-left");
+    window.setTimeout(() => {
+      if (kind === "keep") {
+        onKeep(id);
+      } else {
+        onSkip(id);
+      }
+      setMotion("enter-right");
+      window.setTimeout(() => setMotion(null), 240);
+    }, 180);
+  }
+  J.useEffect(() => {
+    function onKey(event) {
+      if (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable='true']")) {
+        return;
+      }
+      if (event.key === "ArrowRight") {
+        event.preventDefault();
+        decide("keep");
+      } else if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        decide("skip");
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+  const lastProduct = lastAction ? [...keptProducts, ...queue].find(p => p.id === lastAction.id) ?? lastAction.product : null;
+  return <section className="product-stack-panel ds-panel" aria-busy={busy} aria-label="Screen candidate products">{current ? <div className={`ds-stack ${queue.length > 2 ? "has-two-behind" : queue.length > 1 ? "has-one-behind" : ""}`}><Ny product={current} transitionClass={motion ?? undefined} onViewPeerEvidence={onViewPeerEvidence} metrics={<DecisionMetrics product={current} />} facts={<J.Fragment><Bt label="Category" value={current.category} /><Bt label="Clinical area" value={current.clinicalArea} /><Bt label="Size" value={current.size} /><Bt label="Product type" value={current.productType} /></J.Fragment>} actions={<div className="ds-card-actions"><button className="catalogue-card-link ds-peer-link" type="button" onClick={() => onViewPeerEvidence(current.id)}><span>View peer review</span></button><button className="ds-skip" disabled={busy} type="button" onClick={() => decide("skip")}><Fv size={18} aria-hidden="true" />Skip<span className="visually-hidden"> {current.name}</span><kbd aria-hidden="true">←</kbd></button><button className="ds-keep" disabled={busy} type="button" onClick={() => decide("keep")}><_Component5 size={18} aria-hidden="true" />Keep<span className="visually-hidden"> {current.name}</span><kbd aria-hidden="true">→</kbd></button></div>} /></div> : <div className="ds-done"><_Component5 size={28} aria-hidden="true" /><h2>{total ? `You've reviewed all ${total} products` : "No products to review"}</h2><p>{keptCount >= 3 ? `You kept ${keptCount}. Review your shortlist to compare them.` : `Keep at least 3 products to compare. You kept ${keptCount}.`}</p>{skippedCount > 0 ? <button className="secondary" type="button" onClick={onRestoreSkipped}><Gv size={16} aria-hidden="true" />Review {skippedCount} skipped {skippedCount === 1 ? "product" : "products"} again</button> : null}</div>}<p className="ds-toast" aria-live="polite">{lastAction && lastProduct ? <J.Fragment>{lastAction.kind === "keep" ? "Kept" : "Skipped"} {lastProduct.name}.<button className="link-button" type="button" onClick={onUndo}>Undo</button></J.Fragment> : null}</p><div className="stack-action-bar ds-tray"><div className="ds-tray-items" aria-label="Your shortlist"><strong>Shortlist ({keptCount})</strong>{keptCount === 0 ? <span className="ds-tray-empty">Products you keep appear here</span> : keptProducts.map(p => <button className="ds-chip" key={p.id} type="button" onClick={() => onRemoveKept(p.id)} aria-label={`Remove ${p.name} from shortlist`}><span>{p.name}</span><em>{Xe(p.unitPrice)}</em><Fv size={14} aria-hidden="true" /></button>)}</div><button aria-describedby={keptCount < 3 ? "product-list-requirement" : undefined} className={`purchasing-list-entry ${keptCount >= 3 ? "ready" : ""}`} disabled={keptCount < 3} type="button" onClick={onViewPurchasingList}><strong>Review shortlist · {keptCount < 3 ? `${keptCount}/3` : `${keptCount} selected`}</strong>{keptCount < 3 ? <small id="product-list-requirement">Keep at least three products to compare.</small> : <small>Compare selected products.</small>}<span aria-hidden="true">{keptCount}</span></button></div></section>;
+}
+function DecisionMetrics({
+  product: p
+}) {
+  const tag = priceTag(p);
+  return <dl className="ds-metrics"><div><dt>Price</dt><dd>{Xe(p.unitPrice)}<small> per {perUnitLabel(p)}</small></dd><dd className={`ds-price-tag ${tag.tone}`}>{tag.label} · peers {Xe(p.benchmarkLow)}–{Xe(p.benchmarkHigh)}</dd></div><div><dt>Clinician score</dt><dd>{p.clinicianScore.toFixed(1)}<small> / 5</small></dd><dd className="ds-sub">{p.verifiedReviews} verified reviews</dd></div><div><dt>Used by</dt><dd>{p.organisationsUsing}</dd><dd className="ds-sub">NHS organisations</dd></div></dl>;
+}
 function Ny({
   onViewPeerEvidence: d,
   product: r,
-  transitionClass: p
+  transitionClass: p,
+  metrics,
+  actions,
+  facts
 }) {
-  return <article className={`catalogue-card active-card ${p ?? ""}`}><div className="catalogue-card-top"><span className="reviewed-badge">NHS Reviewed</span></div><div className="catalogue-main"><div className="catalogue-image"><Ul product={r} /></div><div className="catalogue-copy"><h2>{r.name}</h2><span className="catalogue-introduction-label">Product introduction</span><p className="catalogue-fit-rationale">{r.aiRationale}</p><div className="catalogue-procurement-details"><span className="catalogue-details-label">Product information</span><Nh product={r} /></div></div></div><div className="catalogue-fact-grid"><Bt label="Category" value={r.category} /><Bt label="Clinical area" value={r.clinicalArea} /><Bt label="Size" value={r.size} /><Bt label="Product type" value={r.productType} /><Bt label="Procurement note" value={r.procurementNote} /><Bt label="Price" value={`${Xe(r.unitPrice)} / unit`} /></div><div className="catalogue-card-actions"><button className="catalogue-card-link" type="button" onClick={() => d?.(r.id)}><span>View peer review</span></button></div></article>;
+  return <article className={`catalogue-card active-card ${p ?? ""}`} aria-labelledby={`card-title-${r.id}`}><div className="catalogue-card-top"><span className="reviewed-badge">NHS Reviewed</span></div><div className="catalogue-main"><div className="catalogue-image"><Ul product={r} /></div><div className="catalogue-copy"><h2 id={`card-title-${r.id}`}>{r.name}</h2><span className="catalogue-introduction-label">Product introduction</span><p className="catalogue-fit-rationale">{r.aiRationale}</p><div className="catalogue-procurement-details"><span className="catalogue-details-label">Product information</span><Nh product={r} /></div></div></div>{metrics}<div className="catalogue-fact-grid">{facts ?? <J.Fragment><Bt label="Category" value={r.category} /><Bt label="Clinical area" value={r.clinicalArea} /><Bt label="Size" value={r.size} /><Bt label="Product type" value={r.productType} /><Bt label="Procurement note" value={r.procurementNote} /><Bt label="Price" value={`${Xe(r.unitPrice)} / unit`} /></J.Fragment>}</div>{actions ?? <div className="catalogue-card-actions"><button className="catalogue-card-link" type="button" onClick={() => d?.(r.id)}><span>View peer review</span></button></div>}</article>;
 }
 function _Component22({
   disabled: d = false,
@@ -3017,6 +3086,27 @@ function Ty({
   const B = E && _ ? "detail" : "stack";
   const [P, $] = J.useState(D);
   const [G, k] = J.useState(() => window.location.search.includes("cart=1"));
+  const [skipped, setSkipped] = J.useState(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem("procuresmart-skipped") ?? "[]");
+    } catch {
+      return [];
+    }
+  });
+  const [lastAction, setLastAction] = J.useState(null);
+  J.useEffect(() => {
+    try {
+      sessionStorage.setItem("procuresmart-skipped", JSON.stringify(skipped));
+    } catch {}
+  }, [skipped]);
+  const queue = J.useMemo(() => {
+    const open = N.filter(le => !R.includes(le.id) && !skipped.includes(le.id));
+    // Coming back from peer evidence puts that product on top.
+    const back = open.findIndex(le => le.id === w);
+    return back > 0 ? [open[back], ...open.slice(0, back), ...open.slice(back + 1)] : open;
+  }, [N, R, skipped, w]);
+  const reviewedCount = N.filter(le => R.includes(le.id) || skipped.includes(le.id)).length;
+  const keptProducts = r.purchaseCart.map(le => r.products.find(q => q.id === le.productId)).filter(Boolean);
   const F = _ ?? N[P] ?? N[0];
   J.useEffect(() => {
     const le = () => k(window.location.search.includes("cart=1"));
@@ -3061,7 +3151,7 @@ function Ty({
     }
   }
   const W = G && !_;
-  return <div className="page-stack shortlist-page-stack">{W ? null : <J.Fragment><div className={`shortlist-workbench-header ${B === "detail" ? "detail-page-header" : ""}`}>{B === "detail" ? <div className="detail-page-heading"><button className="link-button" type="button" onClick={X}><Us size={16} />Back to candidate products</button><div className="shortlist-title"><h1>Product detail</h1></div></div> : <J.Fragment><div className="shortlist-title"><h1>Candidate products</h1><p className="shortlist-task">Select at least 3 suitable products for comparison.</p></div>{F ? <div className="shortlist-pagination" aria-label="Product position"><strong>{P + 1} / {N.length} products</strong></div> : null}</J.Fragment>}</div></J.Fragment>}<div className="shortlist-layout">{W ? <Ay cart={r.purchaseCart} onBack={() => {
+  return <div className="page-stack shortlist-page-stack">{W ? null : <J.Fragment><div className={`shortlist-workbench-header ${B === "detail" ? "detail-page-header" : ""}`}>{B === "detail" ? <div className="detail-page-heading"><button className="link-button" type="button" onClick={X}><Us size={16} />Back to candidate products</button><div className="shortlist-title"><h1>Product detail</h1></div></div> : <J.Fragment><div className="shortlist-title"><h1>Candidate products</h1><p className="shortlist-task">Keep the products worth comparing and skip the rest. You need at least 3.</p></div><div className="ds-progress" aria-label="Screening progress"><p><span>Reviewed <strong>{reviewedCount}</strong> of {N.length}</span><span>Kept <strong>{r.purchaseCart.length}</strong></span></p><div className="ds-progress-bar" aria-hidden="true"><span style={{ width: `${N.length ? reviewedCount / N.length * 100 : 0}%` }} /></div></div></J.Fragment>}</div></J.Fragment>}<div className="shortlist-layout">{W ? <Ay cart={r.purchaseCart} onBack={() => {
         k(false);
         $e("/shortlist");
       }} onQuantityChange={(le, q) => {
@@ -3072,7 +3162,26 @@ function Ty({
         Q();
       }} onSelectForComparison={le => {
         r.selectComparisonProducts(le);
-      }} products={r.products} selectedComparisonIds={r.selectedComparisonIds} /> : B === "detail" && F ? <_Component24 onToggle={te} product={F} selected={R.includes(F.id)} /> : <Cy activeIndex={P} onActiveIndexChange={$} cartCount={r.purchaseCart.length} onToggle={te} onViewPeerEvidence={ye} onViewPurchasingList={Se} products={N} primaryActionLabel="Add to shortlist" primaryActionSubLabel="Selected for comparison" selectedActionLabel="In shortlist" selectedActionSubLabel="Ready to compare" selectedIds={R} />}</div></div>;
+      }} products={r.products} selectedComparisonIds={r.selectedComparisonIds} /> : B === "detail" && F ? <_Component24 onToggle={te} product={F} selected={R.includes(F.id)} /> : <DecisionStack queue={queue} total={N.length} keptProducts={keptProducts} skippedCount={skipped.length} lastAction={lastAction} onKeep={id => {
+          r.addCartProduct(id);
+          setLastAction({ kind: "keep", id, product: N.find(le => le.id === id) });
+        }} onSkip={id => {
+          setSkipped(q => [...q, id]);
+          setLastAction({ kind: "skip", id, product: N.find(le => le.id === id) });
+        }} onUndo={() => {
+          if (lastAction?.kind === "keep") {
+            r.removeCartProduct(lastAction.id);
+          } else if (lastAction) {
+            setSkipped(q => q.filter(le => le !== lastAction.id));
+          }
+          setLastAction(null);
+        }} onRemoveKept={id => {
+          r.removeCartProduct(id);
+          setLastAction(null);
+        }} onRestoreSkipped={() => {
+          setSkipped([]);
+          setLastAction(null);
+        }} onViewPeerEvidence={ye} onViewPurchasingList={Se} />}</div></div>;
 }
 function zy(d, r, p, o, h, N) {
   switch (d) {
