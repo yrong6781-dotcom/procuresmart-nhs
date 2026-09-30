@@ -1132,6 +1132,22 @@ function mh(d, r, p) {
 function ch(d, r, p) {
   return mh(d.map(o => o.productId), r, p).slice(0, 3);
 }
+// One recommendation rule for the compare page and the approval pack:
+// highest fit score, then clinician score, then the lower price.
+function recommendProduct(products) {
+  return [...products].sort((a, b) => b.fitScore - a.fitScore || b.clinicianScore - a.clinicianScore || a.unitPrice - b.unitPrice)[0];
+}
+function benchmarkText(p) {
+  if (p.unitPrice > p.benchmarkHigh) return `price is ${Math.round((p.unitPrice - p.benchmarkHigh) / p.benchmarkHigh * 100)}% above the peer benchmark`;
+  if (p.unitPrice < p.benchmarkLow) return `price is ${Math.round((p.benchmarkLow - p.unitPrice) / p.benchmarkLow * 100)}% below the peer benchmark`;
+  return "price is within the peer benchmark range";
+}
+function recommendationReason(p) {
+  return `highest fit score of ${p.fitScore}, clinician score ${p.clinicianScore.toFixed(1)} / 5, ${benchmarkText(p)}`;
+}
+function perUnitLabel(p) {
+  return p.unitOfIssue ? p.unitOfIssue.charAt(0).toLowerCase() + p.unitOfIssue.slice(1) : "unit";
+}
 function _Component32({
   children: d
 }) {
@@ -2320,8 +2336,8 @@ function _Component8({
   const P = B.map(Q => Q.role).lastIndexOf("assistant");
   const G = (h.selectedComparisonIds.length >= 3 ? h.selectedComparisonIds.slice(0, 3) : h.purchaseCart.slice(0, 3).map(Q => Q.productId)).map(Q => h.products.find(W => W.id === Q)).filter(Q => Q !== undefined);
   const k = G.length >= 3 ? G : h.firstRoundProducts.slice(0, 3);
-  const F = r === "compare" ? E ?? k[1]?.id ?? k[0]?.id ?? D : D;
-  const te = k.find(Q => Q.id === E) ?? k.find(Q => Q.id === h.comparisonRecommendationId) ?? k[1] ?? k[0];
+  const F = r === "compare" ? E ?? (k.find(Q => Q.id === h.comparisonRecommendationId) ?? recommendProduct(k))?.id ?? D : D;
+  const te = k.find(Q => Q.id === E) ?? k.find(Q => Q.id === h.comparisonRecommendationId) ?? recommendProduct(k);
   const ye = te ? te.unitPrice > te.benchmarkHigh ? Math.round((te.unitPrice - te.benchmarkHigh) / te.benchmarkHigh * 100) : te.unitPrice < te.benchmarkLow ? Math.round((te.benchmarkLow - te.unitPrice) / te.benchmarkLow * 100) : 0 : 0;
   const X = te ? te.unitPrice > te.benchmarkHigh ? `Above peer benchmark by ${ye}%` : te.unitPrice < te.benchmarkLow ? `Below peer benchmark by ${ye}%` : "Within peer benchmark range" : "";
   J.useEffect(() => {
@@ -2449,7 +2465,12 @@ function _Component28() {
   const E = d.purchaseCart.find(_ => _.productId === N)?.quantity ?? 1;
   const w = R ? R.unitPrice * E : 0;
   const y = R ? `Business Case for ${R.name}` : r?.title ?? "Business Case for Remote Blood Pressure Monitoring";
-  return <div className="page-stack"><div className="page-heading"><div><h1>{r?.title ?? "Approval Pack Ready for Review"}</h1><p>{r?.summary ?? "Your evidence has been compiled into a complete business case. Review each section or export the pack for internal approval."}</p></div></div><div className="approval-layout"><section className="approval-sections"><h2>Document sections</h2>{p.map((_, D) => <article className={D === 4 ? "active" : ""} key={_}><span>{D + 1}</span><strong>{_}</strong><_Component1 size={16} /></article>)}</section><section className="pack-preview"><h2>Approval pack preview</h2><div className="document-cover"><div className="nhs-logo compact">NHS</div><span>Northfield PCN</span><h3>{y}</h3><p>{R ? `${E} unit${E === 1 ? "" : "s"} at ${Xe(R.unitPrice)} per unit · ${Xe(w)} total` : r?.summary ?? "Evidence-led review pack"}</p><div className="cover-meta"><span>Prepared for: Northfield PCN</span><span>Date: 21 May 2025</span></div><div className="cover-wave" /></div><div className="pack-summary"><Dt icon={_Component14} label="Total pages" value="28" detail="Including appendices" /><Dt label="Sections" value="7" detail="Complete" /><Dt label="Selected quantity" value={R ? String(E) : "—"} detail={R?.unitOfIssue ?? "Awaiting selection"} /><Dt label="Total value" value={R ? Xe(w) : "—"} detail={R ? `${Xe(R.unitPrice)} / unit` : "Awaiting selection"} /></div></section><_Component10 /></div><div className="approval-footer-actions"><button className="secondary" type="button" onClick={() => h(true)}><_Component11 size={16} /> Export PDF</button><button className="primary" disabled={true} type="button"><Vv size={16} /> Share with procurement team · Coming soon</button></div>{o && <div className="pdf-modal-backdrop" role="presentation" onClick={() => h(false)}><section className="pdf-modal" aria-modal="true" aria-label="Approval pack PDF preview" role="dialog" onClick={_ => _.stopPropagation()}><div className="pdf-modal-header"><div><span className="breadcrumb">Export PDF</span><h2>Approval pack PDF preview</h2></div><button className="icon-button" type="button" aria-label="Close PDF preview" onClick={() => h(false)}><Fv size={18} /></button></div><iframe className="pdf-preview-frame" title="Approval pack PDF preview" src={oh} /><div className="pdf-modal-actions"><span>Preview the prepared approval pack PDF before downloading it for internal review.</span><a className="primary" href={oh} download="NHS_Procurement_Approval_Pack_Demo.pdf"><_Component11 size={16} /> Download PDF</a></div></section></div>}</div>;
+  // Headline and business case must describe the same product.
+  const compared = d.selectedComparisonIds.map(_ => d.products.find(D => D.id === _)).filter(Boolean);
+  const recommended = compared.length ? recommendProduct(compared) : undefined;
+  const summary = !R ? r?.summary ?? "Your evidence has been compiled into a complete business case. Review each section or export the pack for internal approval." : !recommended || recommended.id === R.id ? `${R.name} has the strongest available balance of fit score, peer evidence and implementation support among the selected products.` : `${R.name} was chosen for this business case. The AI recommended ${recommended.name} instead, with the ${recommendationReason(recommended)}. Record why you chose differently in the decision record.`;
+  const preparedDate = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  return <div className="page-stack"><div className="page-heading"><div><h1>{r?.title ?? "Approval Pack Ready for Review"}</h1><p>{summary}</p></div></div><div className="approval-layout"><section className="approval-sections"><h2>Document sections</h2>{p.map((_, D) => <article className={D === 4 ? "active" : ""} key={_}><span>{D + 1}</span><strong>{_}</strong><_Component1 size={16} /></article>)}</section><section className="pack-preview"><h2>Approval pack preview</h2><div className="document-cover"><div className="nhs-logo compact">NHS</div><span>Northfield PCN</span><h3>{y}</h3><p>{R ? `${E} × ${perUnitLabel(R)} at ${Xe(R.unitPrice)} each · ${Xe(w)} total` : r?.summary ?? "Evidence-led review pack"}</p><div className="cover-meta"><span>Prepared for: Northfield PCN</span><span>Date: {preparedDate}</span></div><div className="cover-wave" /></div><div className="pack-summary"><Dt icon={_Component14} label="Total pages" value="28" detail="Including appendices" /><Dt label="Sections" value="7" detail="Complete" /><Dt label="Selected quantity" value={R ? String(E) : "—"} detail={R?.unitOfIssue ?? "Awaiting selection"} /><Dt label="Total value" value={R ? Xe(w) : "—"} detail={R ? `${Xe(R.unitPrice)} per ${perUnitLabel(R)}` : "Awaiting selection"} /></div></section><_Component10 /></div><div className="approval-footer-actions"><button className="secondary" type="button" onClick={() => h(true)}><_Component11 size={16} /> Export PDF</button><button className="primary" disabled={true} type="button"><Vv size={16} /> Share with procurement team · Coming soon</button></div>{o && <div className="pdf-modal-backdrop" role="presentation" onClick={() => h(false)}><section className="pdf-modal" aria-modal="true" aria-label="Approval pack PDF preview" role="dialog" onClick={_ => _.stopPropagation()}><div className="pdf-modal-header"><div><span className="breadcrumb">Export PDF</span><h2>Approval pack PDF preview</h2></div><button className="icon-button" type="button" aria-label="Close PDF preview" onClick={() => h(false)}><Fv size={18} /></button></div><iframe className="pdf-preview-frame" title="Approval pack PDF preview" src={oh} /><div className="pdf-modal-actions"><span>Preview the prepared approval pack PDF before downloading it for internal review.</span><a className="primary" href={oh} download="NHS_Procurement_Approval_Pack_Demo.pdf"><_Component11 size={16} /> Download PDF</a></div></section></div>}</div>;
 }
 function Ul() {
   return <span className="product-placeholder" aria-hidden="true"><img alt="" src="/assets/sharpicons_pill.svg" /><small>Product image</small></span>;
@@ -2614,23 +2635,24 @@ function _Component25() {
   const R = o.map(D => h.get(D)).filter(D => D !== undefined);
   const E = N.length >= 3 ? N.slice(0, 3) : R.length >= 3 ? R.slice(0, 3) : d.firstRoundProducts.slice(0, 3);
   const w = E.map(D => D.id).join("|");
+  const recommended = E.find(D => D.id === d.comparisonRecommendationId) ?? recommendProduct(E);
+  const recId = recommended?.id;
   J.useEffect(() => {
-    if (!d.comparisonRecommendationId) {
+    if (!recId) {
       return;
     }
-    const D = E.findIndex(B => B.id === d.comparisonRecommendationId);
+    const D = E.findIndex(B => B.id === recId);
     if (D >= 0) {
       p(D);
     }
-  }, [w, E, d.comparisonRecommendationId]);
+  }, [w, recId]);
   if (E.length < 3) {
     return <div className="page-stack"><div className="page-heading"><div><button className="link-button compare-back-link" type="button" onClick={() => $e("/shortlist?cart=1")}><Ds size={17} />Back to selected products</button><h1>Compare selected products</h1><p>Add at least three products to your shortlist before comparing them.</p></div></div></div>;
   }
   const y = E[r];
   const _ = d.purchaseCart.find(D => D.productId === y.id)?.quantity ?? 1;
   return <div className="page-stack"><div className="page-heading"><div><button className="link-button compare-back-link" type="button" onClick={() => $e("/shortlist?cart=1")}><Ds size={17} />Back to selected products</button><h1>Compare selected products</h1><p>Compare shortlisted products side by side using verified evidence and commercial data.</p></div></div><section className="compare-product-row"><span className="compare-product-spacer" aria-hidden="true" />{E.map((D, B) => {
-        const P = E[1]?.id;
-        const $ = (d.comparisonRecommendationId ?? P) === D.id;
+        const $ = recId === D.id;
         const G = <J.Fragment><div><strong>{D.name}</strong></div>{$ ? <em className="ai-recommended-badge"><_Component3 size={12} aria-hidden="true" /> AI recommend</em> : null}</J.Fragment>;
         return <button aria-label={`Select ${D.name} as final product${$ ? " — AI recommended" : ""}`} aria-pressed={r === B} className={`compare-chip selectable ${r === B ? "active" : ""}`} onClick={() => {
           p(B);
@@ -2640,7 +2662,7 @@ function _Component25() {
             }
           }));
         }} type="button" key={D.id}>{G}</button>;
-      })}</section><div className="compare-layout"><section className="comparison-workspace-card"><_Component15 activeIndex={r} products={E} /><p className="final-selection-summary" aria-live="polite">Final selection: <strong>{y.name}</strong><span>Quantity: {_}</span><span>Price: {Xe(y.unitPrice)} / unit</span><span>Total: {Xe(y.unitPrice * _)}</span></p><div className="comparison-actions"><button className="primary" type="button" onClick={() => {
+      })}</section><p className="compare-recommendation-note"><_Component3 size={15} aria-hidden="true" /><span>AI recommends <strong>{recommended.name}</strong>: {d.comparisonRecommendationReason && recommended.id === d.comparisonRecommendationId ? `the ${d.comparisonRecommendationReason} option you asked for` : recommendationReason(recommended)}.</span></p><div className="compare-layout"><section className="comparison-workspace-card"><_Component15 activeIndex={r} products={E} /><p className="final-selection-summary" aria-live="polite">Final selection: <strong>{y.name}</strong><span>Quantity: {_}</span><span>Price: {Xe(y.unitPrice)} per {perUnitLabel(y)}</span><span>Total: {Xe(y.unitPrice * _)}</span></p><div className="comparison-actions"><button className="primary" type="button" onClick={() => {
             d.setFinalApprovalProduct(y.id);
             d.generateApprovalPack();
             $e("/approval-pack");
