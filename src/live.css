@@ -104,3 +104,21 @@
 .assistant-insight-section .warning.benchmark-within{background:#e7f0fd!important;color:#0b4a9e!important}
 .assistant-insight-section .warning.benchmark-below{background:#dff8e7!important;color:#11692f!important}
 .comparison-row>span:has(.comparison-row-hint){align-items:flex-start;display:flex;flex-direction:column;justify-content:center}
+
+/* Peer evidence: decision, contact and price position */
+.peer-summary-heading{align-items:center;display:flex;gap:16px;justify-content:space-between}
+.peer-decision{align-items:center;display:flex;flex:0 0 auto;gap:10px}
+.peer-decision .primary,.peer-decision .secondary{align-items:center;border-radius:999px;display:inline-flex;font-weight:800;gap:8px;min-height:42px;padding:0 18px}
+.peer-decision-state{align-items:center;color:#11692f;display:inline-flex;font-weight:800;gap:6px}
+.peer-review-card{text-align:left}
+.peer-review-card-actions{align-items:center;display:flex;gap:16px;justify-content:space-between;margin-top:auto}
+.peer-review-card-actions .link-button{font-weight:800;padding:0}
+.peer-request-sent{align-items:center;color:#11692f;display:inline-flex;font-size:13px;font-weight:700;gap:6px;margin:0}
+.peer-price-range{display:block!important}
+.price-range-bar{margin:4px 0 6px}
+.price-range-track{background:#e3ebf6;border-radius:999px;height:8px;margin:10px 0 8px;position:relative}
+.price-range-band{background:#b9d4f5;border-radius:999px;height:100%;position:absolute;top:0}
+.price-range-marker{border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #0b4a9e;height:16px;position:absolute;top:-4px;transform:translate(-50%);width:16px;background:#0b4a9e}
+.price-range-marker.below{background:#16843d;box-shadow:0 0 0 1px #16843d}
+.price-range-marker.above{background:#b56b00;box-shadow:0 0 0 1px #b56b00}
+.price-range-bar figcaption{color:var(--muted);font-size:12px;line-height:1.5}
