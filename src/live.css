@@ -145,3 +145,4 @@
 .approval-footer-actions{align-items:center}
 .approval-next-step{color:var(--muted);flex:1 1 auto;font-size:13px;margin:0}
 .progress-step:disabled,.progress-step.locked,.progress-step:disabled span,.progress-step.locked span{color:#5f6b7a}
+.progress-step:disabled span,.progress-step.locked span{color:#525d6a}
