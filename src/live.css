@@ -135,3 +135,6 @@
 .ds-selected-note{align-items:center;color:#075fda;display:inline-flex;font-weight:700;gap:6px}
 .shortlist-page-stack .ds-tray{grid-template-columns:minmax(0,420px);justify-content:center}
 .ds-panel{grid-template-rows:minmax(0,1fr) auto auto}
+/* Selected products: total on the left, compare action in the bottom-right corner */
+.purchasing-list-footer{display:flex!important;justify-content:space-between}
+.purchasing-list-footer .primary{flex:0 0 auto;margin-left:auto;min-width:280px}
