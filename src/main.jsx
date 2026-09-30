@@ -1112,13 +1112,33 @@ function Sv() {
     const E = `FAG${(5000 + N).toString()}`;
     const w = r[h % r.length];
     const y = w.tags.includes("medicine");
+    // Keep supplier and brand plausible for the product group: dressings and
+    // respiratory kit keep the catalogue suppliers, everything else uses
+    // fictional demo suppliers.
+    const isDressing = w.tags.includes("tracheostomy") || w.tags.includes("wound-care");
+    const isRespiratoryKit = !y && (w.tags.includes("cpap") || w.tags.includes("airway-care"));
+    const vendor = isDressing ? {
+      supplier: "INSIGHT MEDICAL PRODUCTS LIMITED",
+      brand: "Advancis Medical Advazorb"
+    } : isRespiratoryKit ? {
+      supplier: "ARMSTRONG MEDICAL LTD",
+      brand: "Armstrong Medical Ltd"
+    } : h % 2 === 0 ? {
+      supplier: "NORTHBRIDGE MEDICAL LTD (DEMO)",
+      brand: "Northbridge"
+    } : {
+      supplier: "CALDER HEALTHCARE LTD (DEMO)",
+      brand: "CalderCare"
+    };
+    const benchmarkLow = y ? 3 + h % 22 : 15 + h % 100;
+    const benchmarkHigh = Math.max(y ? 12 + h % 35 : 45 + h % 120, benchmarkLow + 6);
     return {
       id: `demo-${N.toString().padStart(3, "0")}`,
       catalogueCode: E,
       name: `${w.name} · demo ${N}`,
       category: w.category,
-      supplier: h % 2 === 0 ? "ARMSTRONG MEDICAL LTD" : "INSIGHT MEDICAL PRODUCTS LIMITED",
-      brand: h % 2 === 0 ? "Armstrong Medical Ltd" : "Advancis Medical Advazorb",
+      supplier: vendor.supplier,
+      brand: vendor.brand,
       mpc: `MPC-${E}`,
       gtin: `0506003${(1000000 + N).toString()}`,
       unitOfIssue: y ? h % 2 === 0 ? "Pack of 28" : "Pack of 56" : h % 2 === 0 ? "Box of 30" : "Pack of 20",
@@ -1130,8 +1150,8 @@ function Sv() {
       dataSource: "ProcureSmart synthetic demo catalogue",
       leadTime: `${3 + h % 6} days lead time`,
       unitPrice: y ? 4 + h % 38 : 18 + h % 130,
-      benchmarkLow: y ? 3 + h % 22 : 15 + h % 100,
-      benchmarkHigh: y ? 12 + h % 35 : 45 + h % 120,
+      benchmarkLow,
+      benchmarkHigh,
       rating: Number((3.7 + h % 13 / 10).toFixed(1)),
       clinicianScore: Number((3.7 + h % 13 / 10).toFixed(1)),
       fitScore: R,
