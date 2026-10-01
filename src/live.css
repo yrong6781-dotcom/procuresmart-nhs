@@ -157,3 +157,5 @@ button.primary,a.primary,.purchasing-list-entry{align-items:center;display:inlin
 .filter-panel-actions button,.comparison-actions button,.approval-footer-actions button{flex:0 0 auto;width:auto!important}
 .filter-panel-actions .secondary,.approval-footer-actions .secondary{height:var(--btn-primary-height);min-height:var(--btn-primary-height);padding:0 18px}
 .filter-panel-actions+.action-helper,.filter-panel-actions~.action-helper{text-align:right}
+/* Secondary actions match the primary size; only the colour differs */
+button.secondary,a.secondary,.cart-select{align-items:center;display:inline-flex;font-size:15px!important;font-weight:800;gap:8px;height:var(--btn-primary-height)!important;justify-content:center;line-height:1.2;min-height:var(--btn-primary-height)!important;padding:0 18px!important}
