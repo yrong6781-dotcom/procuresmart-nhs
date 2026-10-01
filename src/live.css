@@ -197,3 +197,11 @@ button.secondary,a.secondary,.cart-select{align-items:center;display:inline-flex
 .cart-row .cart-select{grid-area:select;justify-self:end}
 .cart-row .cart-delete{grid-area:delete}
 }
+/* Approval pack on laptop widths: keep a two-column workspace (section list on
+   the left, preview and readiness on the right) instead of one long column. */
+@media(min-width:1101px) and (max-width:1500px){
+.approval-layout{display:grid!important;grid-template-columns:260px minmax(0,1fr)!important;align-items:start!important}
+.approval-layout>.approval-sections{grid-row:1 / span 2;position:sticky;top:0}
+.approval-layout>.pack-preview{grid-column:2}
+.approval-layout>.approval-status{grid-column:2}
+}
