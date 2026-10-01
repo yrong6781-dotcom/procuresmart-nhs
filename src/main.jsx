@@ -164,7 +164,7 @@ const sv = [{
   role: "GP Partner",
   organisation: "Central London PCN",
   rating: 4.8,
-  quote: "Significantly reduced our diagnostic load for cardiac assessments.",
+  quote: "Significantly reduced dressing changes for our community tracheostomy patients.",
   verified: true
 }, {
   id: "david-thorne",
