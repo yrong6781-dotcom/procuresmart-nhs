@@ -2511,8 +2511,18 @@ function clinicianIdFromPath(d) {
 function ey(d, r) {
   return `/peer-evidence/${encodeURIComponent(d)}/reviews/${encodeURIComponent(r)}`;
 }
+// Routes live in the URL hash (#/compare?cart=1) so the app works from any
+// static host path, including a GitHub Pages project site.
+function appUrl() {
+  const raw = window.location.hash.replace(/^#/, "") || "/";
+  const i = raw.indexOf("?");
+  return {
+    pathname: i < 0 ? raw : raw.slice(0, i),
+    search: i < 0 ? "" : raw.slice(i)
+  };
+}
 function $e(d) {
-  window.history.pushState({}, "", d);
+  window.history.pushState({}, "", `#${d}`);
   window.dispatchEvent(new PopStateEvent("popstate"));
 }
 function Xe(d) {
@@ -2686,7 +2696,7 @@ function _Component8({
       await h.sendMessage(r, Q, {
         productId: Un(d),
         reviewId: jh(d),
-        cartSelectionMode: r === "shortlist" && window.location.search.includes("cart=1")
+        cartSelectionMode: r === "shortlist" && appUrl().search.includes("cart=1")
       });
     }
   }
@@ -2788,7 +2798,7 @@ function Dt({
 }) {
   return <article className={`metric-card ${h}`}>{_Component0 ? <_Component0 size={22} /> : null}<div><span>{r}</span><strong>{p}</strong>{o ? <small>{o}</small> : null}</div></article>;
 }
-const oh = "/assets/NHS_Procurement_Approval_Pack_Demo.pdf";
+const oh = `${import.meta.env.BASE_URL}assets/NHS_Procurement_Approval_Pack_Demo.pdf`;
 function _Component28() {
   const d = na();
   const r = d.approvalPack;
@@ -2829,7 +2839,7 @@ function ClinicianProfile({
   const id = clinicianIdFromPath(pathname);
   const clinician = clinicianById(id);
   const activity = J.useMemo(() => clinician ? clinicianActivity(d.products, clinician.id) : [], [d.products, clinician]);
-  const urlHighlight = new URLSearchParams(window.location.search).get("highlight");
+  const urlHighlight = new URLSearchParams(appUrl().search).get("highlight");
   const highlight = d.highlightTarget ?? urlHighlight;
   if (!clinician) {
     return <div className="page-stack"><div className="page-heading"><div><button className="link-button" type="button" onClick={() => history.back()}><Us size={16} />Back</button><h1>Clinician not found</h1><p>This clinician profile is not available.</p></div></div></div>;
@@ -2913,7 +2923,7 @@ function Ul({
 }) {
   // The pill artwork only suits medicines; other products get a neutral package icon.
   const isMedicine = product?.tags?.includes("medicine");
-  return <span className="product-placeholder" aria-hidden="true">{isMedicine ? <img alt="" src="/assets/sharpicons_pill.svg" /> : <Lv size={30} strokeWidth={1.5} />}<small>Product image</small></span>;
+  return <span className="product-placeholder" aria-hidden="true">{isMedicine ? <img alt="" src={`${import.meta.env.BASE_URL}assets/sharpicons_pill.svg`} /> : <Lv size={30} strokeWidth={1.5} />}<small>Product image</small></span>;
 }
 const ry = [{
   icon: yh,
@@ -3272,7 +3282,7 @@ function _Component26({
 }) {
   const r = na();
   const p = Un(d);
-  const o = new URLSearchParams(window.location.search);
+  const o = new URLSearchParams(appUrl().search);
   const h = o.get("from") === "compare";
   const N = o.get("returnProduct");
   const E = !h && N ? `/shortlist?returnProduct=${encodeURIComponent(N)}` : h ? "/compare" : "/shortlist";
@@ -3507,16 +3517,16 @@ function Ty({
   const N = (r.stage === "narrowed-cart" || r.stage === "comparison") && r.narrowedProducts.length > 0 ? r.narrowedProducts : p;
   const R = J.useMemo(() => r.purchaseCart.map(le => le.productId), [r.purchaseCart]);
   const E = Un(d);
-  const w = new URLSearchParams(window.location.search).get("returnProduct") ?? undefined;
+  const w = new URLSearchParams(appUrl().search).get("returnProduct") ?? undefined;
   const y = E ?? w;
   const _ = N.find(le => le.id === y);
   const D = y ? Math.max(0, N.findIndex(le => le.id === y)) : 0;
   const B = E && _ ? "detail" : "stack";
   const [P, $] = J.useState(D);
-  const [G, k] = J.useState(() => window.location.search.includes("cart=1"));
+  const [G, k] = J.useState(() => appUrl().search.includes("cart=1"));
   const F = _ ?? N[P] ?? N[0];
   J.useEffect(() => {
-    const le = () => k(window.location.search.includes("cart=1"));
+    const le = () => k(appUrl().search.includes("cart=1"));
     le();
     window.addEventListener("popstate", le);
     return () => window.removeEventListener("popstate", le);
@@ -3592,22 +3602,26 @@ function zy(d, r, p, o, h, N) {
   }
 }
 function My() {
-  const [d, r] = J.useState(() => rh(window.location.pathname));
-  const [p, o] = J.useState(() => window.location.pathname);
+  const [d, r] = J.useState(() => rh(appUrl().pathname));
+  const [p, o] = J.useState(() => appUrl().pathname);
   const [h, N] = J.useState(false);
   const [R, E] = J.useState(false);
   const w = na();
   J.useEffect(() => {
     const B = () => {
-      o(window.location.pathname);
-      r(rh(window.location.pathname));
+      o(appUrl().pathname);
+      r(rh(appUrl().pathname));
     };
     window.addEventListener("popstate", B);
-    if (window.location.pathname === "/") {
-      window.history.replaceState({}, "", "/need-definition");
+    window.addEventListener("hashchange", B);
+    if (appUrl().pathname === "/") {
+      window.history.replaceState({}, "", "#/need-definition");
       B();
     }
-    return () => window.removeEventListener("popstate", B);
+    return () => {
+      window.removeEventListener("popstate", B);
+      window.removeEventListener("hashchange", B);
+    };
   }, []);
   async function y(B) {
     N(true);
