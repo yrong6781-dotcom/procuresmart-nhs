@@ -213,3 +213,20 @@ button.primary:not(:disabled){background:#075fda;border:1px solid #075fda;color:
 button.primary:not(:disabled):hover{background:#004f9e;border-color:#004f9e}
 /* Every primary action matches the Create Approval Pack size: 240 x 44 */
 button.primary,a.primary,.purchasing-list-entry{min-width:240px!important}
+
+/* AI status and settings */
+.ai-status{align-items:center;background:#f4f8fd;border:1px solid var(--line);border-radius:999px;color:var(--muted);display:inline-flex;font-size:12px;font-weight:800;gap:6px;min-height:28px;padding:0 10px}
+.ai-status.connected{color:#0f7a5c}
+.ai-status-dot{background:#9aa9bb;border-radius:50%;height:8px;width:8px}
+.ai-status.connected .ai-status-dot{background:#0f9d78}
+.ai-status:focus-visible{outline:3px solid #005eb866;outline-offset:2px}
+.ai-settings{background:#fff;border-radius:14px;box-shadow:var(--shadow);color:var(--nhs-blue-dark);display:grid;gap:14px;max-width:520px;padding:20px 22px;width:calc(100% - 32px)}
+.ai-settings p{margin:0;font-size:14px;line-height:1.5}
+.ai-settings-field{display:grid;font-size:14px;font-weight:800;gap:6px}
+.ai-settings-field input{border:1px solid #b9d4f5;border-radius:8px;font-size:15px;min-height:44px;padding:0 12px}
+.ai-settings-field input:focus{border-color:#075fda;outline:3px solid #005eb833}
+.ai-settings-status{color:var(--muted)}
+.ai-settings-status.saved{color:#0f7a5c;font-weight:700}
+.ai-settings-status.error{color:var(--danger);font-weight:700}
+.ai-settings-actions{display:flex;gap:12px;justify-content:flex-end}
+.ai-settings .breadcrumb{display:block;margin-bottom:2px}

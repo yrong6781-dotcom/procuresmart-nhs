@@ -4,6 +4,7 @@
 import * as J from 'react'
 import { createRoot } from 'react-dom/client'
 import './live.css'
+import { clearApiKey, getApiKey, hasApiKey, onApiKeyChange, runAgent, saveApiKey, testApiKey } from './ai/deepseek'
 
 import productsData from './data/products.json'
 
@@ -1289,6 +1290,28 @@ function recommendationReason(p) {
 function perUnitLabel(p) {
   return p.unitOfIssue ? p.unitOfIssue.charAt(0).toLowerCase() + p.unitOfIssue.slice(1) : "unit";
 }
+// Tools DeepSeek can call. Each maps onto an existing UI action so the
+// assistant changes the page the same way the user would.
+const fn = (name, description, properties = {}, required = []) => ({
+  type: "function",
+  function: { name, description, parameters: { type: "object", properties, required } }
+});
+const AGENT_TOOLS = [
+  fn("search_catalogue", "Search the whole catalogue with a plain-language query (clinical area, product type, max price like 'under 50', delivery like 'within 5 days', exclusions like 'without latex'). Returns matching products; it does not change the page.", { query: { type: "string" } }, ["query"]),
+  fn("set_candidate_products", "Replace the first-round candidate list shown on the shortlist page (max 30). Use ids from search_catalogue or the current candidates.", { product_ids: { type: "array", items: { type: "string" } } }, ["product_ids"]),
+  fn("add_to_shortlist", "Select a product for the shortlist (max 8 selected).", { product_id: { type: "string" } }, ["product_id"]),
+  fn("remove_from_shortlist", "Deselect a product from the shortlist.", { product_id: { type: "string" } }, ["product_id"]),
+  fn("set_comparison", "Choose exactly 3 shortlisted products for the quote comparison. Products not yet on the shortlist are added.", { product_ids: { type: "array", items: { type: "string" } } }, ["product_ids"]),
+  fn("get_product_details", "Get full catalogue details for one product.", { product_id: { type: "string" } }, ["product_id"]),
+  fn("get_peer_reviews", "Get the verified peer reviews, ratings and adoption for one product, to answer questions about it.", { product_id: { type: "string" } }, ["product_id"]),
+  fn("get_clinician", "Get a reviewing clinician's profile, organisation and the products they reviewed.", { clinician_id: { type: "string" } }, ["clinician_id"]),
+  fn("navigate", "Open a page. page is one of: need, shortlist, selected_products, compare, approval_pack, peer_evidence (needs product_id), clinician (needs clinician_id).", { page: { type: "string", enum: ["need", "shortlist", "selected_products", "compare", "approval_pack", "peer_evidence", "clinician"] }, product_id: { type: "string" }, clinician_id: { type: "string" } }, ["page"]),
+  fn("highlight", "Highlight a section on the current page so the user can find it. On clinician pages use profile-summary, profile-reviews, profile-map or profile-purchases.", { target: { type: "string" } }, ["target"]),
+  fn("create_approval_pack", "Choose the final product and open the approval pack for it.", { product_id: { type: "string" } }, ["product_id"])
+];
+function productSummary(q) {
+  return { id: q.id, name: q.name, category: q.category, supplier: q.supplier, unit: q.unitOfIssue, price_gbp: q.unitPrice, peer_range_gbp: [q.benchmarkLow, q.benchmarkHigh], clinician_score: q.clinicianScore, fit_score: q.fitScore, nhs_orgs_using: q.organisationsUsing, verified_reviews: q.verifiedReviews, lead_time: q.leadTime };
+}
 function _Component32({
   children: d
 }) {
@@ -1308,6 +1331,10 @@ function _Component32({
   }));
   const [o, h] = J.useState(Ms);
   const [N, R] = J.useState();
+  const [aiBusy, setAiBusy] = J.useState(false);
+  // sendMessage is memoised; the ref always points at the latest agent turn.
+  const askRef = J.useRef(null);
+  const busyRef = J.useRef(false);
   const [E, w] = J.useState({
     stage: "first-round",
     shortlistIds: ["fag4212"],
@@ -1341,6 +1368,134 @@ function _Component32({
     const q = new Set(r.narrowedProductIds);
     return o.filter(Y => q.has(Y.id));
   }, [o, r.narrowedProductIds]);
+  async function askDeepSeek(route, message, opts) {
+    if (busyRef.current) {
+      return;
+    }
+    busyRef.current = true;
+    const actions = [];
+    let candidates = null;
+    let finalId = null;
+    let navigatePath = null;
+    const byId = id => o.find(q => q.id === id);
+    const cartIds = new Set(E.purchaseCart.map(c => c.productId));
+    const executeTool = async (name, args) => {
+      switch (name) {
+        case "search_catalogue": {
+          const res = ah(o, args.query ?? "");
+          return { total_matches: res.products.length, products: res.products.slice(0, 15).map(productSummary) };
+        }
+        case "set_candidate_products": {
+          const ids = (args.product_ids ?? []).filter(byId).slice(0, FIRST_ROUND_SIZE);
+          if (!ids.length) return { error: "None of those product ids exist." };
+          candidates = ids;
+          return { ok: true, candidates: ids.length };
+        }
+        case "add_to_shortlist": {
+          if (!byId(args.product_id)) return { error: "Unknown product id." };
+          if (!cartIds.has(args.product_id) && cartIds.size >= SHORTLIST_MAX) return { error: `The shortlist already has ${SHORTLIST_MAX} products.` };
+          cartIds.add(args.product_id);
+          actions.push({ type: "cart.addProduct", productId: args.product_id });
+          return { ok: true, shortlist_size: cartIds.size };
+        }
+        case "remove_from_shortlist":
+          cartIds.delete(args.product_id);
+          actions.push({ type: "cart.removeProduct", productId: args.product_id });
+          return { ok: true, shortlist_size: cartIds.size };
+        case "set_comparison": {
+          const ids = (args.product_ids ?? []).filter(byId).slice(0, COMPARE_SIZE);
+          if (ids.length < COMPARE_SIZE) return { error: `Choose ${COMPARE_SIZE} valid products.` };
+          ids.forEach(id => {
+            if (!cartIds.has(id)) {
+              cartIds.add(id);
+              actions.push({ type: "cart.addProduct", productId: id });
+            }
+          });
+          actions.push({ type: "compare.setProducts", productIds: ids });
+          return { ok: true };
+        }
+        case "get_product_details": {
+          const q = byId(args.product_id);
+          return q ? { ...productSummary(q), size: q.size, clinical_area: q.clinicalArea, product_type: q.productType, warranty: q.warranty, integration: q.integration, implementation_support: q.implementationSupport, return_status: q.returnStatus, mpc: q.mpc, gtin: q.gtin, ai_rationale: q.aiRationale } : { error: "Unknown product id." };
+        }
+        case "get_peer_reviews": {
+          const q = byId(args.product_id);
+          if (!q) return { error: "Unknown product id." };
+          const ev = evidenceFor(q);
+          return { product: q.name, clinician_score: q.clinicianScore, verified_reviews: q.verifiedReviews, nhs_orgs_using: q.organisationsUsing, reviews: ev.reviews.map(r => ({ clinician_id: r.id, clinician: r.clinician, role: r.role, organisation: r.organisation, rating: r.rating, quote: r.quote })) };
+        }
+        case "get_clinician": {
+          const c = clinicianById(args.clinician_id);
+          if (!c) return { error: "Unknown clinician id." };
+          const activity = clinicianActivity(o, c.id);
+          return { ...c, location: ORGANISATIONS[c.organisation] ?? null, reviews_written: activity.length, products: activity.slice(0, 10).map(a => ({ id: a.product.id, name: a.product.name, rating: a.review.rating })) };
+        }
+        case "navigate": {
+          const paths = { need: "/need-definition", shortlist: "/shortlist", selected_products: "/shortlist?cart=1", compare: "/compare", approval_pack: "/approval-pack" };
+          if (args.page === "peer_evidence") {
+            if (!byId(args.product_id)) return { error: "peer_evidence needs a valid product_id." };
+            navigatePath = Hn(args.product_id);
+          } else if (args.page === "clinician") {
+            if (!clinicianById(args.clinician_id)) return { error: "clinician needs a valid clinician_id." };
+            navigatePath = clinicianPath(args.clinician_id);
+          } else {
+            navigatePath = paths[args.page];
+          }
+          return navigatePath ? { ok: true, path: navigatePath } : { error: "Unknown page." };
+        }
+        case "highlight":
+          actions.push({ type: "page.highlight", targetId: args.target });
+          return { ok: true };
+        case "create_approval_pack":
+          if (!byId(args.product_id)) return { error: "Unknown product id." };
+          finalId = args.product_id;
+          navigatePath = "/approval-pack";
+          return { ok: true };
+        default:
+          return { error: `Unknown tool ${name}.` };
+      }
+    };
+
+    const candidateLines = y.slice(0, FIRST_ROUND_SIZE).map(q => `${q.id} | ${q.name} | £${q.unitPrice} per ${q.unitOfIssue} | peers £${q.benchmarkLow}-£${q.benchmarkHigh} | clinician ${q.clinicianScore}/5 | fit ${q.fitScore}`).join("\n");
+    const system = [
+      "You are the AI procurement assistant in ProcureSmart, a demo tool that helps NHS primary care clinicians choose medical products and build an approval pack.",
+      "Act on the page with tools instead of describing steps. Never invent product or clinician ids; use ids from the context or tool results.",
+      "Answer in the user's language, in at most 120 words. When answering about reviews, cite the clinician and organisation. Remind users that catalogue data is a demo when prices or outcomes matter.",
+      `Current page: ${route}${opts.productId ? ` (product ${opts.productId})` : ""}.`,
+      `Clinical need: ${r.need || "not entered yet"}.`,
+      `Funnel: up to ${FIRST_ROUND_SIZE} candidates, a shortlist of ${SHORTLIST_MIN}-${SHORTLIST_MAX}, then exactly ${COMPARE_SIZE} for comparison.`,
+      `Shortlist: ${E.purchaseCart.map(c => c.productId).join(", ") || "empty"}. Comparison: ${E.selectedComparisonIds.join(", ") || "none"}. Final choice: ${N ?? "none"}.`,
+      `Current candidates (id | name | price | peer range | clinician score | fit score):\n${candidateLines || "none"}`
+    ].join("\n");
+    const history = r.messages.slice(-10).map(m => ({ role: m.role, content: m.content }));
+
+    p(O => ({ ...O, messages: [...O.messages, { role: "user", content: message }] }));
+    setAiBusy(true);
+    let reply;
+    try {
+      reply = await runAgent({ system, history, userMessage: message, tools: AGENT_TOOLS, executeTool });
+    } catch (error) {
+      reply = error instanceof Error ? error.message : "The assistant could not reply.";
+    } finally {
+      setAiBusy(false);
+      busyRef.current = false;
+    }
+    p(O => ({
+      ...O,
+      ...(candidates ? { firstRoundProductIds: candidates, narrowedProductIds: [] } : {}),
+      messages: [...O.messages, { role: "assistant", content: reply }]
+    }));
+    if (actions.length) {
+      w(O => bv(O, actions));
+    }
+    if (finalId) {
+      R(finalId);
+    }
+    if (navigatePath) {
+      window.setTimeout(() => $e(navigatePath), 0);
+    }
+  }
+  askRef.current = askDeepSeek;
   const D = J.useCallback(async q => {
     const Y = ah(o, q);
     const ge = Y.products.slice(0, FIRST_ROUND_SIZE).map(pe => pe.id);
@@ -1364,6 +1519,17 @@ function _Component32({
     }));
   }, [o]);
   const B = J.useCallback(async (q, Y, ge = {}) => {
+    if (hasApiKey()) {
+      await askRef.current(q, Y, ge);
+      return;
+    }
+    if (q !== "need-definition" && q !== "shortlist") {
+      p(O => ({
+        ...O,
+        messages: [...O.messages, { role: "user", content: Y }, { role: "assistant", content: "Connect DeepSeek in AI settings (the gear next to the assistant title) to ask questions about products, reviews and the approval pack." }]
+      }));
+      return;
+    }
     const pe = q === "compare" ? lh(Y) : undefined;
     if (pe) {
       const K = r.selectedComparisonIds.length >= 3 ? r.selectedComparisonIds.slice(0, 3) : r.purchaseCart.slice(0, 3).map(O => O.productId);
@@ -1695,6 +1861,7 @@ function _Component32({
     toggleShortlistProduct: P,
     returnToFirstRound: $,
     applyFilterReview,
+    aiBusy,
     addCartProduct: ye,
     updateCartQuantity: te,
     removeCartProduct: X,
@@ -1703,7 +1870,7 @@ function _Component32({
     setFinalApprovalProduct: k,
     preparePeerComparison: Q,
     generateApprovalPack: W
-  }), [ye, D, N, y, W, _, Q, o, X, $, Se, B, G, k, P, E, te, r, applyFilterReview]);
+  }), [ye, D, N, y, W, _, Q, o, X, $, Se, B, G, k, P, E, te, r, applyFilterReview, aiBusy]);
   return <hh.Provider value={le}>{d}</hh.Provider>;
 }
 function na() {
@@ -2494,7 +2661,7 @@ function _Component8({
   const y = h.messages;
   const _ = r === "shortlist" && h.stage === "first-round" ? "Review the first-round shortlist. Ask me to narrow down when you want a smaller candidate set." : r === "shortlist" && h.stage === "narrowed-cart" ? "I have narrowed the shortlist. Add suitable products to the shortlist before choosing three for comparison." : r === "shortlist" && h.stage === "comparison" ? "Three products are selected for evidence comparison." : p.primaryMessage;
   const D = Un(d) ?? p.productCta?.productId ?? h.firstRoundProducts[0]?.id ?? "fag4212";
-  const B = y;
+  const B = h.aiBusy ? [...y, { role: "assistant", content: "Thinking…" }] : y;
   const P = B.map(Q => Q.role).lastIndexOf("assistant");
   const G = (h.selectedComparisonIds.length >= 3 ? h.selectedComparisonIds.slice(0, 3) : h.purchaseCart.slice(0, 3).map(Q => Q.productId)).map(Q => h.products.find(W => W.id === Q)).filter(Q => Q !== undefined);
   const k = G.length >= 3 ? G : h.firstRoundProducts.slice(0, 3);
@@ -2523,7 +2690,7 @@ function _Component8({
       });
     }
   }
-  return <aside className="ai-panel" aria-label="AI procurement assistant" data-conversation-scope={h.conversationScope}><div className="ai-card"><div className="ai-header"><div><Rs size={18} /><strong>AI Procurement Assistant</strong></div><span>Online</span></div>{r === "compare" && te ? <section className="assistant-page-content" aria-label="Comparison insights"><div className="assistant-insight-section"><_Component size={19} /><h2>Price transparency</h2><strong>{te.name}</strong><span>Your quoted price</span><b className={`price-${priceTag(te).tone}`}>{Xe(te.unitPrice)} per {perUnitLabel(te)}</b><span>Peer benchmark range</span><p>{Xe(te.benchmarkLow)} - {Xe(te.benchmarkHigh)} per {perUnitLabel(te)}</p><div className={`warning benchmark-${priceTag(te).tone}`}>{priceTag(te).tone === "above" ? <_Component2 size={16} /> : <_Component5 size={16} />}{X}</div></div><div className="assistant-insight-section recommendation"><_Component3 size={19} /><h2>AI recommendation</h2><p>{te.aiRationale}</p></div></section> : null}<div className="ai-chatflow" aria-label="Assistant chat flow">{B.map((Q, W) => <div className={`ai-chat-row ${Q.role}`} key={`${Q.role}-${W}-${Q.content}`}><div className={`ai-chat-bubble ${Q.role}`}><p>{Q.content}</p>{!o && r !== "shortlist" && Q.role === "assistant" && W === P ? <div className="ai-inline-actions" aria-label="Assistant suggested actions"><button type="button" onClick={() => $e(Hn(F, r === "compare" ? "compare" : undefined))}><Uv size={15} />Peer evidence</button></div> : null}</div></div>)}</div><label className="ai-input"><span>Ask anything</span><div><input aria-label="Ask AI assistant" onChange={Q => R(Q.target.value)} onKeyDown={Q => {
+  return <aside className="ai-panel" aria-label="AI procurement assistant" data-conversation-scope={h.conversationScope}><div className="ai-card"><div className="ai-header"><div><Rs size={18} /><strong>AI Procurement Assistant</strong></div><AiStatus /></div>{r === "compare" && te ? <section className="assistant-page-content" aria-label="Comparison insights"><div className="assistant-insight-section"><_Component size={19} /><h2>Price transparency</h2><strong>{te.name}</strong><span>Your quoted price</span><b className={`price-${priceTag(te).tone}`}>{Xe(te.unitPrice)} per {perUnitLabel(te)}</b><span>Peer benchmark range</span><p>{Xe(te.benchmarkLow)} - {Xe(te.benchmarkHigh)} per {perUnitLabel(te)}</p><div className={`warning benchmark-${priceTag(te).tone}`}>{priceTag(te).tone === "above" ? <_Component2 size={16} /> : <_Component5 size={16} />}{X}</div></div><div className="assistant-insight-section recommendation"><_Component3 size={19} /><h2>AI recommendation</h2><p>{te.aiRationale}</p></div></section> : null}<div className="ai-chatflow" aria-label="Assistant chat flow">{B.map((Q, W) => <div className={`ai-chat-row ${Q.role}`} key={`${Q.role}-${W}-${Q.content}`}><div className={`ai-chat-bubble ${Q.role}`}><p>{Q.content}</p>{!o && r !== "shortlist" && Q.role === "assistant" && W === P ? <div className="ai-inline-actions" aria-label="Assistant suggested actions"><button type="button" onClick={() => $e(Hn(F, r === "compare" ? "compare" : undefined))}><Uv size={15} />Peer evidence</button></div> : null}</div></div>)}</div><label className="ai-input"><span>Ask anything</span><div><input aria-label="Ask AI assistant" onChange={Q => R(Q.target.value)} onKeyDown={Q => {
             if (Q.key === "Enter") {
               Se();
             }
@@ -2672,6 +2839,41 @@ function ClinicianProfile({
   const avg = activity.length ? activity.reduce((sum, a) => sum + a.review.rating, 0) / activity.length : 0;
   const section = key => `clinician-section ${highlight === key ? "is-highlighted" : ""}`;
   return <div className="page-stack clinician-profile-page"><section className={section("profile-summary")} data-highlight="profile-summary"><button className="link-button" type="button" onClick={() => history.back()}><Us size={16} />Back</button><div className="clinician-identity"><span className="clinician-avatar" aria-hidden="true">{initials}</span><div><h1>{clinician.name}</h1><p>{clinician.role} · {clinician.organisation}</p><div className="clinician-tags">{clinician.verified ? <span className="soft-badge"><_Component5 size={14} aria-hidden="true" />Verified NHS clinician</span> : null}{org ? <span className="soft-badge">{org.type} · {org.area}</span> : null}</div></div><dl className="clinician-stats"><div><dt>Peer reviews</dt><dd>{activity.length}</dd></div><div><dt>Average rating given</dt><dd>{activity.length ? `${avg.toFixed(1)} / 5` : "—"}</dd></div><div><dt>Products used</dt><dd>{new Set(activity.map(a => a.product.id)).size}</dd></div></dl></div></section><div className="clinician-grid"><section className={section("profile-reviews")} data-highlight="profile-reviews" aria-labelledby="clinician-reviews-title"><h2 id="clinician-reviews-title">Peer reviews written</h2>{activity.length === 0 ? <p className="muted-note">No reviews in the current catalogue.</p> : <ul className="clinician-review-list">{activity.slice(0, 20).map(({ product, review }) => <li key={product.id}><div><strong>{product.name}</strong><span className="peer-review-rating">{review.rating.toFixed(1)} / 5</span></div><blockquote>“{review.quote}”</blockquote><div className="clinician-review-links"><button className="link-button" type="button" onClick={() => $e(ey(product.id, review.id))}>Open full review</button><button className="link-button" type="button" onClick={() => $e(Hn(product.id))}>Peer evidence for this product</button></div></li>)}</ul>}{activity.length > 20 ? <p className="muted-note">Showing 20 of {activity.length} reviews.</p> : null}</section><div className="clinician-side"><section className={section("profile-map")} data-highlight="profile-map" aria-labelledby="clinician-map-title"><h2 id="clinician-map-title">Location</h2>{org ? <J.Fragment><div className="map-canvas clinician-map" role="img" aria-label={`${clinician.organisation}, ${org.area}`}><span className="map-pin blue" style={{ left: `${org.x}%`, top: `${org.y}%` }}>{activity.length}</span></div><p className="muted-note">{clinician.organisation}, {org.area}. The pin shows how many products this organisation has reviewed.</p></J.Fragment> : <p className="muted-note">Location not recorded.</p>}</section><section className={section("profile-purchases")} data-highlight="profile-purchases" aria-labelledby="clinician-purchases-title"><h2 id="clinician-purchases-title">Bought by {clinician.organisation}</h2><ul className="clinician-purchase-list">{[...new Map(activity.map(a => [a.product.id, a.product])).values()].slice(0, 12).map(product => <li key={product.id}><button className="link-button" type="button" onClick={() => $e(Hn(product.id))}>{product.name}</button><span>{Xe(product.unitPrice)} per {perUnitLabel(product)}</span></li>)}</ul></section></div></div></div>;
+}
+function AiStatus() {
+  const [connected, setConnected] = J.useState(hasApiKey);
+  const [open, setOpen] = J.useState(false);
+  J.useEffect(() => onApiKeyChange(() => setConnected(hasApiKey())), []);
+  return <J.Fragment><button className={`ai-status ${connected ? "connected" : ""}`} type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" title="AI settings"><span className="ai-status-dot" aria-hidden="true" />{connected ? "DeepSeek" : "Offline"}<span className="visually-hidden"> — open AI settings</span></button>{open ? <AiSettings onClose={() => setOpen(false)} /> : null}</J.Fragment>;
+}
+function AiSettings({
+  onClose
+}) {
+  const [key, setKey] = J.useState("");
+  const [state, setState] = J.useState({ status: hasApiKey() ? "saved" : "empty", message: "" });
+  const inputRef = J.useRef(null);
+  J.useEffect(() => {
+    inputRef.current?.focus();
+    const onKey = e => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  async function save() {
+    if (!key.trim()) {
+      setState({ status: "error", message: "Paste your DeepSeek API key first." });
+      return;
+    }
+    setState({ status: "checking", message: "Checking the key with DeepSeek…" });
+    try {
+      await testApiKey(key);
+      saveApiKey(key);
+      setKey("");
+      setState({ status: "saved", message: "Connected. The assistant now uses DeepSeek." });
+    } catch (error) {
+      setState({ status: "error", message: error instanceof Error ? error.message : "The key could not be checked." });
+    }
+  }
+  return <div className="pdf-modal-backdrop" role="presentation" onClick={onClose}><section className="ai-settings" role="dialog" aria-modal="true" aria-labelledby="ai-settings-title" onClick={e => e.stopPropagation()}><div className="pdf-modal-header"><div><span className="breadcrumb">AI settings</span><h2 id="ai-settings-title">Connect DeepSeek</h2></div><button className="icon-button" type="button" aria-label="Close AI settings" onClick={onClose}><Fv size={18} /></button></div><p>The key is stored only in this browser. It is not part of the site or its code, and you can remove it at any time.</p><label className="ai-settings-field" htmlFor="deepseek-key">DeepSeek API key<input ref={inputRef} id="deepseek-key" type="password" autoComplete="off" spellCheck={false} placeholder={getApiKey() ? "A key is saved. Paste a new one to replace it." : "sk-..."} value={key} onChange={e => setKey(e.target.value)} onKeyDown={e => e.key === "Enter" && save()} aria-describedby="deepseek-key-status" /></label><p id="deepseek-key-status" className={`ai-settings-status ${state.status}`} role="status">{state.message || (state.status === "saved" ? "A key is saved in this browser." : "No key saved. The assistant uses offline demo replies.")}</p><div className="ai-settings-actions">{hasApiKey() ? <button className="secondary" type="button" onClick={() => { clearApiKey(); setState({ status: "empty", message: "Key removed from this browser." }); }}>Remove key</button> : null}<button className="primary" disabled={!key.trim() || state.status === "checking"} type="button" onClick={save}>Save and test</button></div></section></div>;
 }
 function ApprovalSection({
   index,
@@ -2995,7 +3197,7 @@ function _Component30({
             return <article className={`filter-item ${Q ?? ""} filter-item-enter`} style={{
               animationDelay: `${Se * 70}ms`
             }} key={X.id}><div className="filter-icon">{Q === "accepted" ? <_Component5 size={18} /> : Q === "rejected" ? <_Component17 size={18} /> : <Dv size={18} />}</div><div><span className="filter-kind">{X.kind}</span><strong>{X.label}</strong><p>{X.detail}</p></div><div className="filter-actions" aria-label={`Review ${X.label}`}><button aria-pressed={Q === "accepted"} type="button" onClick={() => k(X.id, "accepted")}><_Component5 size={15} />Keep<span className="visually-hidden"> {X.label}</span></button><button aria-pressed={Q === "rejected"} type="button" onClick={() => k(X.id, "rejected")}><Fv size={15} />Remove<span className="visually-hidden"> {X.label}</span></button></div></article>;
-          })}</div><div className="filter-panel-actions"><button className="secondary" type="button" onClick={F}><Gv size={16} />Clear selections</button><button className="primary" disabled={!B.some(X => w[X.id])} type="button" onClick={te}>Apply</button></div>{filterError ? <p className="action-helper field-error" role="alert">{filterError}</p> : <p className="action-helper" aria-live="polite"><strong>{matchingCount} matching {matchingCount === 1 ? "product" : "products"}</strong> · {B.some(X => w[X.id]) ? "Filters you don't remove stay applied." : "Keep or remove at least one filter to continue."}</p>}<p className="locked-note"><_Component1 size={15} />Filters are used only to narrow NHS-reviewed product comparison.</p></section><aside className="ai-panel clarification-ai-panel" aria-label="AI clarification assistant"><div className="ai-card clarification-chat ai-chat-compact"><div className="ai-header"><div><Rs size={18} /><strong>AI Procurement Assistant</strong></div><span>Online</span></div><div className="chat-thread">{o.messages.map((X, Se) => <article className={`chat-bubble ${X.role}`} key={`${X.role}-${Se}-${X.content}`}>{X.role === "assistant" ? <div className="chat-avatar"><Rs size={18} /></div> : null}<div><p>{X.content}</p><span>{X.role === "assistant" ? "AI assistant" : "Dr. James Wilson"}</span></div></article>)}</div><div className="chat-composer need-main-composer"><input aria-label="Ask a need definition follow-up" onChange={X => E(X.target.value)} onKeyDown={X => {
+          })}</div><div className="filter-panel-actions"><button className="secondary" type="button" onClick={F}><Gv size={16} />Clear selections</button><button className="primary" disabled={!B.some(X => w[X.id])} type="button" onClick={te}>Apply</button></div>{filterError ? <p className="action-helper field-error" role="alert">{filterError}</p> : <p className="action-helper" aria-live="polite"><strong>{matchingCount} matching {matchingCount === 1 ? "product" : "products"}</strong> · {B.some(X => w[X.id]) ? "Filters you don't remove stay applied." : "Keep or remove at least one filter to continue."}</p>}<p className="locked-note"><_Component1 size={15} />Filters are used only to narrow NHS-reviewed product comparison.</p></section><aside className="ai-panel clarification-ai-panel" aria-label="AI clarification assistant"><div className="ai-card clarification-chat ai-chat-compact"><div className="ai-header"><div><Rs size={18} /><strong>AI Procurement Assistant</strong></div><AiStatus /></div><div className="chat-thread">{(o.aiBusy ? [...o.messages, { role: "assistant", content: "Thinking…" }] : o.messages).map((X, Se) => <article className={`chat-bubble ${X.role}`} key={`${X.role}-${Se}-${X.content}`}>{X.role === "assistant" ? <div className="chat-avatar"><Rs size={18} /></div> : null}<div><p>{X.content}</p><span>{X.role === "assistant" ? "AI assistant" : "Dr. James Wilson"}</span></div></article>)}</div><div className="chat-composer need-main-composer"><input aria-label="Ask a need definition follow-up" onChange={X => E(X.target.value)} onKeyDown={X => {
               if (X.key === "Enter") {
                 ye();
               }
