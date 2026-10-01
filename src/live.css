@@ -205,3 +205,9 @@ button.secondary,a.secondary,.cart-select{align-items:center;display:inline-flex
 .approval-layout>.pack-preview{grid-column:2}
 .approval-layout>.approval-status{grid-column:2}
 }
+
+/* Primary buttons start idle and become solid once the user has chosen */
+button.primary:disabled,.purchasing-list-entry:disabled{background:#eef6ff!important;border:1px solid #b9d4f5!important;box-shadow:none!important;color:#075fda!important;cursor:not-allowed;opacity:1!important}
+.purchasing-list-entry:disabled>span{background:#eef6ff!important;border-color:#b9d4f5!important}
+button.primary:not(:disabled){background:#075fda;border:1px solid #075fda;color:#fff}
+button.primary:not(:disabled):hover{background:#004f9e;border-color:#004f9e}
