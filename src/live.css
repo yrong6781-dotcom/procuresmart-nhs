@@ -159,3 +159,31 @@ button.primary,a.primary,.purchasing-list-entry{align-items:center;display:inlin
 .filter-panel-actions+.action-helper,.filter-panel-actions~.action-helper{text-align:right}
 /* Secondary actions match the primary size; only the colour differs */
 button.secondary,a.secondary,.cart-select{align-items:center;display:inline-flex;font-size:15px!important;font-weight:800;gap:8px;height:var(--btn-primary-height)!important;justify-content:center;line-height:1.2;min-height:var(--btn-primary-height)!important;padding:0 18px!important}
+
+/* Clinician profile */
+.clinician-profile-page{gap:16px;overflow-y:auto}
+.clinician-section{background:#fff;border:1px solid var(--line);border-radius:12px;color:var(--nhs-blue-dark);padding:18px 20px;transition:box-shadow .2s,border-color .2s}
+.clinician-section h2{font-size:18px;margin:0 0 12px}
+.clinician-section.is-highlighted{border-color:#075fda;box-shadow:0 0 0 3px #075fda40}
+.clinician-identity{align-items:center;display:grid;gap:18px;grid-template-columns:auto minmax(0,1fr) auto;margin-top:10px}
+.clinician-identity h1{font-size:30px;margin:0}
+.clinician-identity p{color:var(--muted);margin:4px 0 8px}
+.clinician-avatar{align-items:center;background:#e7f0fd;border-radius:50%;color:#075fda;display:inline-flex;font-size:24px;font-weight:800;height:72px;justify-content:center;width:72px}
+.clinician-tags{display:flex;flex-wrap:wrap;gap:8px}
+.clinician-stats{display:grid;gap:10px;grid-template-columns:repeat(3,minmax(110px,auto));margin:0}
+.clinician-stats div{background:var(--surface-soft);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.clinician-stats dt{color:var(--muted);font-size:12px;font-weight:700}
+.clinician-stats dd{font-size:22px;font-weight:800;margin:2px 0 0}
+.clinician-grid{display:grid;gap:16px;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+.clinician-side{display:grid;gap:16px;align-content:start}
+.clinician-review-list,.clinician-purchase-list{display:grid;gap:10px;list-style:none;margin:0;padding:0}
+.clinician-review-list li{border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.clinician-review-list li>div:first-child{align-items:baseline;display:flex;gap:12px;justify-content:space-between}
+.clinician-review-list blockquote{font-size:14px;margin:6px 0}
+.clinician-review-links{display:flex;gap:16px}
+.clinician-review-links .link-button,.clinician-purchase-list .link-button,.clinician-link{font-weight:800;min-height:0!important;padding:0!important;text-align:left}
+.clinician-purchase-list li{align-items:baseline;border-bottom:1px solid var(--line);display:flex;gap:12px;justify-content:space-between;padding-bottom:8px}
+.clinician-purchase-list span{color:var(--muted);font-size:13px;white-space:nowrap}
+.clinician-map{border-radius:10px;height:240px;position:relative}
+.muted-note{color:var(--muted);font-size:13px;margin:8px 0 0}
+@media(max-width:1100px){.clinician-grid,.clinician-identity{grid-template-columns:1fr}}

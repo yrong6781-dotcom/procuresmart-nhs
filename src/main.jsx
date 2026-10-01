@@ -619,6 +619,61 @@ const fv = {
   mobility: ["medication", "diagnostics"],
   "emergency-care": ["diagnostics", "medication"]
 };
+// Organisations that appear in peer reviews, with a position on the London
+// adoption map (percent of map width/height). Replace with real ODS data later.
+const ORGANISATIONS = {
+  "Central London PCN": { type: "PCN", area: "Westminster", x: 58, y: 30 },
+  "Northfield PCN": { type: "PCN", area: "Ealing", x: 14, y: 40 },
+  "Midshire Primary Care": { type: "GP practice", area: "Hammersmith", x: 26, y: 56 },
+  "Islington PCN": { type: "PCN", area: "Islington", x: 70, y: 14 },
+  "Barnet Primary Care": { type: "GP practice", area: "Barnet", x: 46, y: 8 },
+  "Camden Health Partnership": { type: "PCN", area: "Camden", x: 54, y: 16 },
+  "Westway Primary Care": { type: "GP practice", area: "Kensington", x: 36, y: 34 },
+  "Enfield PCN": { type: "PCN", area: "Enfield", x: 62, y: 6 },
+  "North Central London": { type: "ICS", area: "North Central London", x: 60, y: 22 },
+  "Tower Hamlets GP Care Group": { type: "GP federation", area: "Tower Hamlets", x: 86, y: 34 },
+  "Haringey Collaborative": { type: "PCN", area: "Haringey", x: 66, y: 10 },
+  "Camden Primary Care": { type: "GP practice", area: "Camden", x: 52, y: 20 }
+};
+// Synthetic reviewer pool: the curated reviewers plus generated clinicians
+// spread across the organisations above. Deterministic so links stay stable.
+const POOL_FIRST = ["Aisha", "Ben", "Chloe", "Daniel", "Elena", "Femi", "Grace", "Harry", "Imran", "Jade", "Kofi", "Laura", "Mohammed", "Nadia", "Owen", "Priya"];
+const POOL_LAST = ["Adeyemi", "Brooks", "Chen", "Davies", "Evans", "Fraser", "Gupta", "Hughes", "Iqbal", "Jones", "Khan", "Lewis", "Murphy", "Nwosu", "O'Brien", "Patel"];
+const POOL_ROLES = ["GP Partner", "Practice Nurse", "Advanced Nurse Practitioner", "Practice Manager", "Community Nurse Lead", "Clinical Pharmacist", "Procurement Lead", "Salaried GP"];
+const ORG_NAMES = Object.keys(ORGANISATIONS);
+const REVIEWER_POOL = [...sv, ...Array.from({ length: 48 }, (_, i) => {
+  const first = POOL_FIRST[i % POOL_FIRST.length];
+  const last = POOL_LAST[(i * 7 + 3) % POOL_LAST.length];
+  const role = POOL_ROLES[(i * 3) % POOL_ROLES.length];
+  return {
+    id: `${first}-${last}-${i}`.toLowerCase().replace(/[^a-z0-9-]/g, ""),
+    clinician: `${role.includes("GP") ? "Dr." : i % 2 ? "Ms." : "Mr."} ${first} ${last}`,
+    role,
+    organisation: ORG_NAMES[(i * 5) % ORG_NAMES.length],
+    rating: 4.5,
+    quote: "",
+    verified: true
+  };
+})];
+const ALL_REVIEWS = [...REVIEWER_POOL, ...Object.values(nc).flatMap(e => e.reviews)];
+const CLINICIANS = Object.values(ALL_REVIEWS.reduce((acc, r) => {
+  if (!acc[r.id]) {
+    acc[r.id] = {
+      id: r.id,
+      name: r.clinician,
+      role: r.role,
+      organisation: r.organisation,
+      verified: r.verified
+    };
+  }
+  return acc;
+}, {}));
+const clinicianById = id => CLINICIANS.find(c => c.id === id);
+// Every review is written after verified use, so a clinician's reviews also
+// tell us which products their organisation bought.
+function clinicianActivity(products, id) {
+  return products.flatMap(product => evidenceFor(product).reviews.filter(r => r.id === id).map(review => ({ product, review })));
+}
 // Review quotes per clinical group, used when a product has no curated evidence in nc.
 const REVIEW_QUOTES = [{
   tags: ["tracheostomy"],
@@ -663,10 +718,17 @@ function evidenceFor(product) {
     evidenceSummary: `Verified clinician reviews and adoption evidence for ${product.category.toLowerCase()}.`,
     credibilityScore: product.clinicianScore,
     verifiedUsers: product.organisationsUsing,
-    reviews: base.reviews.slice(0, group.quotes.length).map((r, i) => ({
-      ...r,
-      quote: group.quotes[i]
-    }))
+    reviews: group.quotes.map((quote, i) => {
+      // Pick reviewers by a stable hash of the product id.
+      const seed = [...String(product.id)].reduce((h, ch) => h * 31 + ch.charCodeAt(0) >>> 0, 7);
+      const reviewer = REVIEWER_POOL[(seed + i * 13) % REVIEWER_POOL.length];
+      const rating = Math.max(1, Math.min(5, Math.round((product.clinicianScore + ((seed >> i) % 7 - 3) / 10) * 10) / 10));
+      return {
+        ...reviewer,
+        rating,
+        quote
+      };
+    })
   };
 }
 function hv(d) {
@@ -2230,6 +2292,8 @@ function rh(d) {
     return "shortlist";
   } else if (d.startsWith("/compare")) {
     return "compare";
+  } else if (d.startsWith("/clinicians/")) {
+    return "clinician-profile";
   } else if (d.includes("/reviews/")) {
     return "clinician-review";
   } else if (d.startsWith("/peer-evidence")) {
@@ -2270,6 +2334,13 @@ function Hn(d, r, p) {
     return o;
   }
 }
+function clinicianPath(id, highlight) {
+  return `/clinicians/${encodeURIComponent(id)}${highlight ? `?highlight=${encodeURIComponent(highlight)}` : ""}`;
+}
+function clinicianIdFromPath(d) {
+  const [, r, p] = d.split("/");
+  return r === "clinicians" && p ? decodeURIComponent(p) : undefined;
+}
 function ey(d, r) {
   return `/peer-evidence/${encodeURIComponent(d)}/reviews/${encodeURIComponent(r)}`;
 }
@@ -2292,7 +2363,7 @@ function ty(d) {
     secondaryMessages: [],
     actions: []
   };
-  if (d === "clinician-review") {
+  if (d === "clinician-review" || d === "clinician-profile") {
     return {
       ...p,
       mode: "clean"
@@ -2482,7 +2553,7 @@ function _Component7({
   activeRoute: d,
   maxUnlockedIndex: r
 }) {
-  const p = d === "peer-evidence" || d === "clinician-review" ? "shortlist" : d;
+  const p = d === "peer-evidence" || d === "clinician-review" || d === "clinician-profile" ? "shortlist" : d;
   const o = ly.indexOf(p);
   return <nav className="decision-progress" aria-label="Procurement decision progress">{Ch.map((h, N) => {
       const R = N < o;
@@ -2579,6 +2650,24 @@ function _Component28() {
     { label: choseDifferently ? "Reason recorded for not choosing the AI recommendation" : "Recommended option selected", done: !choseDifferently || decisionReason.trim().length >= 10 }
   ];
   return <div className="page-stack"><div className="page-heading"><div><h1>{r?.title ?? "Approval Pack Ready for Review"}</h1><p>{summary}</p></div></div><div className="approval-layout"><section className="approval-sections"><h2>Document sections</h2>{p.map((_, D) => <button aria-pressed={D === activeSection} className={`approval-section-button ${D === activeSection ? "active" : ""}`} type="button" onClick={() => setActiveSection(D)} key={_}><span>{D + 1}</span><strong>{_}</strong>{D === 6 && checks[3].done === false ? <_Component2 size={16} aria-label="Needs attention" /> : <_Component1 size={16} aria-hidden="true" />}</button>)}</section><section className="pack-preview"><h2>Approval pack preview</h2><div className="document-cover"><div className="nhs-logo compact">NHS</div><span>Northfield PCN</span><h3>{y}</h3><p>{R ? `${E} × ${perUnitLabel(R)} at ${Xe(R.unitPrice)} each · ${Xe(w)} total` : r?.summary ?? "Evidence-led review pack"}</p><div className="cover-meta"><span>Prepared for: Northfield PCN</span><span>Date: {preparedDate}</span></div><div className="cover-wave" /></div><div className="pack-summary"><Dt icon={_Component14} label="Total pages" value="28" detail="Including appendices" /><Dt label="Sections" value="7" detail="Complete" /><Dt label="Selected quantity" value={R ? String(E) : "—"} detail={R?.unitOfIssue ?? "Awaiting selection"} /><Dt label="Total value" value={R ? Xe(w) : "—"} detail={R ? `${Xe(R.unitPrice)} per ${perUnitLabel(R)}` : "Awaiting selection"} /></div><section className="approval-section-preview" aria-live="polite"><span className="peer-eyebrow">Section {activeSection + 1}</span><h3>{p[activeSection]}</h3><ApprovalSection index={activeSection} need={needText} filters={d.needFilters} cart={cartProducts} compared={compared} chosen={R} recommended={recommended} evidence={evidence} date={preparedDate} reason={decisionReason} onReasonChange={setDecisionReason} /></section></section><_Component10 checks={checks} product={R} /></div><div className="approval-footer-actions"><p className="approval-next-step">{checks.every(c => c.done) ? "Next: export the PDF and send it to your practice manager or PCN procurement lead for sign-off." : "Complete the items marked in Pack readiness before sending the pack for sign-off."}</p><button className="secondary" disabled={true} type="button"><Vv size={16} /> Share with procurement team · Coming soon</button><button className="primary" type="button" onClick={() => h(true)}><_Component11 size={16} /> Export PDF</button></div>{o && <div className="pdf-modal-backdrop" role="presentation" onClick={() => h(false)}><section className="pdf-modal" aria-modal="true" aria-label="Approval pack PDF preview" role="dialog" onClick={_ => _.stopPropagation()}><div className="pdf-modal-header"><div><span className="breadcrumb">Export PDF</span><h2>Approval pack PDF preview</h2></div><button className="icon-button" type="button" aria-label="Close PDF preview" onClick={() => h(false)}><Fv size={18} /></button></div><iframe className="pdf-preview-frame" title="Approval pack PDF preview" src={oh} /><div className="pdf-modal-actions"><span>Preview the prepared approval pack PDF before downloading it for internal review.</span><a className="primary" href={oh} download="NHS_Procurement_Approval_Pack_Demo.pdf"><_Component11 size={16} /> Download PDF</a></div></section></div>}</div>;
+}
+function ClinicianProfile({
+  pathname
+}) {
+  const d = na();
+  const id = clinicianIdFromPath(pathname);
+  const clinician = clinicianById(id);
+  const activity = J.useMemo(() => clinician ? clinicianActivity(d.products, clinician.id) : [], [d.products, clinician]);
+  const urlHighlight = new URLSearchParams(window.location.search).get("highlight");
+  const highlight = d.highlightTarget ?? urlHighlight;
+  if (!clinician) {
+    return <div className="page-stack"><div className="page-heading"><div><button className="link-button" type="button" onClick={() => history.back()}><Us size={16} />Back</button><h1>Clinician not found</h1><p>This clinician profile is not available.</p></div></div></div>;
+  }
+  const org = ORGANISATIONS[clinician.organisation];
+  const initials = clinician.name.replace(/^(Dr|Mr|Ms|Mrs)\.?\s+/, "").split(" ").map(n => n[0]).join("");
+  const avg = activity.length ? activity.reduce((sum, a) => sum + a.review.rating, 0) / activity.length : 0;
+  const section = key => `clinician-section ${highlight === key ? "is-highlighted" : ""}`;
+  return <div className="page-stack clinician-profile-page"><section className={section("profile-summary")} data-highlight="profile-summary"><button className="link-button" type="button" onClick={() => history.back()}><Us size={16} />Back</button><div className="clinician-identity"><span className="clinician-avatar" aria-hidden="true">{initials}</span><div><h1>{clinician.name}</h1><p>{clinician.role} · {clinician.organisation}</p><div className="clinician-tags">{clinician.verified ? <span className="soft-badge"><_Component5 size={14} aria-hidden="true" />Verified NHS clinician</span> : null}{org ? <span className="soft-badge">{org.type} · {org.area}</span> : null}</div></div><dl className="clinician-stats"><div><dt>Peer reviews</dt><dd>{activity.length}</dd></div><div><dt>Average rating given</dt><dd>{activity.length ? `${avg.toFixed(1)} / 5` : "—"}</dd></div><div><dt>Products used</dt><dd>{new Set(activity.map(a => a.product.id)).size}</dd></div></dl></div></section><div className="clinician-grid"><section className={section("profile-reviews")} data-highlight="profile-reviews" aria-labelledby="clinician-reviews-title"><h2 id="clinician-reviews-title">Peer reviews written</h2>{activity.length === 0 ? <p className="muted-note">No reviews in the current catalogue.</p> : <ul className="clinician-review-list">{activity.slice(0, 20).map(({ product, review }) => <li key={product.id}><div><strong>{product.name}</strong><span className="peer-review-rating">{review.rating.toFixed(1)} / 5</span></div><blockquote>“{review.quote}”</blockquote><div className="clinician-review-links"><button className="link-button" type="button" onClick={() => $e(ey(product.id, review.id))}>Open full review</button><button className="link-button" type="button" onClick={() => $e(Hn(product.id))}>Peer evidence for this product</button></div></li>)}</ul>}{activity.length > 20 ? <p className="muted-note">Showing 20 of {activity.length} reviews.</p> : null}</section><div className="clinician-side"><section className={section("profile-map")} data-highlight="profile-map" aria-labelledby="clinician-map-title"><h2 id="clinician-map-title">Location</h2>{org ? <J.Fragment><div className="map-canvas clinician-map" role="img" aria-label={`${clinician.organisation}, ${org.area}`}><span className="map-pin blue" style={{ left: `${org.x}%`, top: `${org.y}%` }}>{activity.length}</span></div><p className="muted-note">{clinician.organisation}, {org.area}. The pin shows how many products this organisation has reviewed.</p></J.Fragment> : <p className="muted-note">Location not recorded.</p>}</section><section className={section("profile-purchases")} data-highlight="profile-purchases" aria-labelledby="clinician-purchases-title"><h2 id="clinician-purchases-title">Bought by {clinician.organisation}</h2><ul className="clinician-purchase-list">{[...new Map(activity.map(a => [a.product.id, a.product])).values()].slice(0, 12).map(product => <li key={product.id}><button className="link-button" type="button" onClick={() => $e(Hn(product.id))}>{product.name}</button><span>{Xe(product.unitPrice)} per {perUnitLabel(product)}</span></li>)}</ul></section></div></div></div>;
 }
 function ApprovalSection({
   index,
@@ -2727,7 +2816,7 @@ function _Component27({
   const R = N.reviews.find(y => y.id === o) ?? N.reviews[0];
   const E = oy(R, h);
   const w = R.clinician.split(" ").map(y => y[0]).join("");
-  return <div className="page-stack clinician-review-page"><section className="clinician-review-header"><div><button className="link-button" type="button" onClick={() => $e(Hn(h.id))}>Back to peer evidence</button><h1>Clinician Review Detail</h1><p>Verified peer evidence from {R.clinician}, {R.role} at {R.organisation}.</p></div><span className="verified-review-badge"><Tv size={16} />Verified Review</span></section><section className={`clinician-profile-card ${r.highlightTarget === "clinician.profile" ? "agent-highlight" : ""}`} data-highlight-target="clinician.profile"><div className="clinician-avatar">{w}</div><div><h2>{R.clinician}</h2><p>{R.role} - {R.organisation}</p><div className="clinician-tags"><span>Verified NHS clinician</span><span>Verified purchase</span><span>Used for {E.usagePeriod}</span><span>{E.clinicalSetting} setting</span></div></div><div className="clinician-rating"><span>Overall rating</span><strong>{R.rating.toFixed(1)} / 5</strong><div aria-label={`${R.rating.toFixed(1)} out of 5 stars`}>{Array.from({
+  return <div className="page-stack clinician-review-page"><section className="clinician-review-header"><div><button className="link-button" type="button" onClick={() => $e(Hn(h.id))}>Back to peer evidence</button><h1>Clinician Review Detail</h1><p>Verified peer evidence from <button className="link-button clinician-link" type="button" onClick={() => $e(clinicianPath(R.id))}>{R.clinician}</button>, {R.role} at {R.organisation}.</p></div><span className="verified-review-badge"><Tv size={16} />Verified Review</span></section><section className={`clinician-profile-card ${r.highlightTarget === "clinician.profile" ? "agent-highlight" : ""}`} data-highlight-target="clinician.profile"><div className="clinician-avatar">{w}</div><div><h2>{R.clinician}</h2><p>{R.role} - {R.organisation}</p><div className="clinician-tags"><span>Verified NHS clinician</span><span>Verified purchase</span><span>Used for {E.usagePeriod}</span><span>{E.clinicalSetting} setting</span></div></div><div className="clinician-rating"><span>Overall rating</span><strong>{R.rating.toFixed(1)} / 5</strong><div aria-label={`${R.rating.toFixed(1)} out of 5 stars`}>{Array.from({
             length: 5
           }, (y, _) => <Os size={17} fill="currentColor" key={_} />)}</div><small>Review confidence: {E.confidence}</small><small>Evidence strength: {E.evidenceStrength}</small></div></section><div className="clinician-review-grid"><section className="clinician-comment-card"><h2>Clinician comment</h2><blockquote>"{R.quote}"</blockquote><p>This review was submitted after verified product use within {R.organisation}.</p></section><section className="reviewed-product-card"><h2>Reviewed product</h2><div className="reviewed-product-main"><div className="product-image"><Ul product={h} /></div><div><h3>{h.name}</h3><p>{h.category}</p><div className="clinician-tags"><span>NHS reviewed</span><span>{h.returnStatus}</span><span>Supplier quote available</span></div></div></div><div className="review-product-metrics"><Dt label="AI match" value={`${h.fitScore}%`} detail="Very strong fit" tone="green" /><Dt label="Clinician rating" value={`${h.rating} / 5`} detail={`${h.verifiedReviews} verified reviews`} tone="amber" /><Dt label="Price range" value={`${Xe(h.benchmarkLow)} - ${Xe(h.benchmarkHigh)}`} detail="Based on supplier quotes" tone="blue" /></div></section><section className="review-context-card"><h2>Use case context</h2><div className="review-context-grid">{ry.map(({
             icon: _Component12,
@@ -2970,7 +3059,7 @@ function Sy({
 }) {
   const p = r.detail?.usagePeriod ?? "6 months";
   const [requested, setRequested] = J.useState(false);
-  return <article className="peer-review-card"><div className="peer-review-card-header"><div><strong>{r.clinician}</strong><span>{r.role} · {r.organisation}</span></div><span className="peer-review-rating">{r.rating.toFixed(1)} / 5</span></div><div className="peer-review-meta"><span>Verified NHS clinician</span><span>Used for {p}</span></div><blockquote>“{r.quote}”</blockquote><div className="peer-review-tags">{gy(r).map(o => <span key={o}>{o}</span>)}</div><div className="peer-review-card-actions">{requested ? <span className="peer-request-sent" role="status"><_Component5 size={14} aria-hidden="true" />Request sent (demo)</span> : <button className="link-button" type="button" onClick={() => setRequested(true)}>Ask about their experience</button>}<button className="link-button peer-review-card-link" type="button" onClick={() => $e(ey(d.id, r.id))}>Open full review<span className="visually-hidden"> from {r.clinician}</span></button></div></article>;
+  return <article className="peer-review-card"><div className="peer-review-card-header"><div><button className="link-button clinician-link" type="button" onClick={() => $e(clinicianPath(r.id))}>{r.clinician}</button><span>{r.role} · {r.organisation}</span></div><span className="peer-review-rating">{r.rating.toFixed(1)} / 5</span></div><div className="peer-review-meta"><span>Verified NHS clinician</span><span>Used for {p}</span></div><blockquote>“{r.quote}”</blockquote><div className="peer-review-tags">{gy(r).map(o => <span key={o}>{o}</span>)}</div><div className="peer-review-card-actions">{requested ? <span className="peer-request-sent" role="status"><_Component5 size={14} aria-hidden="true" />Request sent (demo)</span> : <button className="link-button" type="button" onClick={() => setRequested(true)}>Ask about their experience</button>}<button className="link-button peer-review-card-link" type="button" onClick={() => $e(ey(d.id, r.id))}>Open full review<span className="visually-hidden"> from {r.clinician}</span></button></div></article>;
 }
 function _Component26({
   pathname: d
@@ -2986,7 +3075,7 @@ function _Component26({
   const _ = evidenceFor(y);
   const D = by(y);
   const B = y.verifiedReviews;
-  return <div className="page-stack peer-evidence-page"><section className="peer-product-summary" aria-label="Product evidence summary"><button className="link-button peer-back-link" type="button" onClick={() => $e(E)}><Us size={16} />{w}</button><div className="peer-summary-heading"><h1>Peer evidence for {y.name}</h1>{r.firstRoundProducts.some(P => P.id === y.id) || r.purchaseCart.some(P => P.productId === y.id) ? r.purchaseCart.some(P => P.productId === y.id) ? <div className="peer-decision"><span className="peer-decision-state"><_Component5 size={16} aria-hidden="true" />On your shortlist</span><button className="secondary" type="button" onClick={() => r.removeCartProduct(y.id)}>Remove</button></div> : <div className="peer-decision">{r.purchaseCart.length >= SHORTLIST_MAX ? <span className="peer-decision-note">Shortlist full ({SHORTLIST_MAX}). Remove one to keep this product.</span> : <button className="primary" type="button" onClick={() => r.addCartProduct(y.id)}><_Component5 size={16} aria-hidden="true" />Keep on shortlist</button>}</div> : null}</div><div className="peer-product-identity"><div className="peer-product-image product-image"><Ul product={y} /></div><div className="peer-product-copy"><span className="soft-badge">NHS reviewed</span><h2>{y.name}</h2><p>{y.aiRationale}</p><div className="peer-category-line">{y.category} · {y.clinicalArea}</div></div><div className="peer-identity-metrics" aria-label="Product evidence metrics"><Dt label="Clinician rating" value={`${y.rating} / 5`} detail="Verified clinician score" tone="amber" /><Dt label="Verified reviews" value={`${B}`} detail="Verified peer reviews" tone="blue" /><Dt label="NHS organisations using" value={`${_.verifiedUsers}`} detail="Across PCNs and practices" tone="teal" /><Dt label="AI match" value={`${y.fitScore}%`} detail="Separate from clinical evidence" tone="green" /></div></div></section><div className="peer-evidence-content"><div className="peer-evidence-overview"><section className="peer-evidence-summary-card"><div className="peer-section-heading"><div><h2>Evidence summary</h2></div><span>{B} verified reviews</span></div><div className="peer-score-grid">{D.map(P => <div className="peer-score-row" key={P.label}><span>{P.label}</span><strong>{P.value}</strong></div>)}</div>{_.reviews[0] ? <div className="peer-key-review"><span className="peer-eyebrow">Key review</span><blockquote>“{_.reviews[0].quote}”</blockquote><small>{_.reviews[0].clinician} · {_.reviews[0].organisation}</small></div> : null}<div className="peer-review-filters" aria-label="Review themes"><span>Review themes</span><span>Clinical usefulness</span><span>Ease of adoption</span><span>Supplier reliability</span><span>Value for money</span></div></section><aside className="peer-procurement-card"><div className="peer-section-heading"><div><h2>Procurement snapshot</h2></div></div><dl className="peer-procurement-fields"><div><dt>Price per unit</dt><dd>{Xe(y.unitPrice)}</dd></div><div><dt>Pack / unit</dt><dd>{y.unitOfIssue}</dd></div><div><dt>Peer benchmark</dt><dd>{Xe(y.benchmarkLow)} – {Xe(y.benchmarkHigh)}</dd></div><div className="peer-price-range"><PriceRangeBar product={y} /></div><div><dt>Estimated annual cost</dt><dd>{Xe(y.annualCost)}</dd></div><div><dt>Lead time</dt><dd>{y.leadTime ?? "Supplier confirmation required"}</dd></div><div><dt>Catalogue source</dt><dd>{y.dataSource}</dd></div></dl><div className="peer-evidence-gaps"><strong>Evidence gaps to check</strong><ul><li>Supplier quote date is not recorded in this prototype.</li><li>Clinical outcomes are based on verified peer reports, not a formal audit.</li><li>Confirm return restrictions before final approval.</li></ul></div></aside></div><details className="peer-reviews-panel" open><summary className="peer-reviews-summary"><div className="peer-reviews-summary-title"><h2>Verified peer reviews</h2></div></summary><div className="peer-reviews-content"><div className="peer-review-list">{_.reviews.map(P => <Sy product={y} review={P} key={P.id} />)}</div></div></details><details className="regional-adoption"><summary><span>Regional adoption</span></summary><div className="regional-adoption-content"><div className="regional-adoption-stats"><strong>{_.verifiedUsers}</strong><span>NHS organisations using this product</span><strong>{_.activeLeads}</strong><span>Active leads across similar settings</span></div><div className="map-canvas regional-adoption-map">{_.pins.map(P => <span className={`map-pin ${P.tone}`} style={{
+  return <div className="page-stack peer-evidence-page"><section className="peer-product-summary" aria-label="Product evidence summary"><button className="link-button peer-back-link" type="button" onClick={() => $e(E)}><Us size={16} />{w}</button><div className="peer-summary-heading"><h1>Peer evidence for {y.name}</h1>{r.firstRoundProducts.some(P => P.id === y.id) || r.purchaseCart.some(P => P.productId === y.id) ? r.purchaseCart.some(P => P.productId === y.id) ? <div className="peer-decision"><span className="peer-decision-state"><_Component5 size={16} aria-hidden="true" />On your shortlist</span><button className="secondary" type="button" onClick={() => r.removeCartProduct(y.id)}>Remove</button></div> : <div className="peer-decision">{r.purchaseCart.length >= SHORTLIST_MAX ? <span className="peer-decision-note">Shortlist full ({SHORTLIST_MAX}). Remove one to keep this product.</span> : <button className="primary" type="button" onClick={() => r.addCartProduct(y.id)}><_Component5 size={16} aria-hidden="true" />Keep on shortlist</button>}</div> : null}</div><div className="peer-product-identity"><div className="peer-product-image product-image"><Ul product={y} /></div><div className="peer-product-copy"><span className="soft-badge">NHS reviewed</span><h2>{y.name}</h2><p>{y.aiRationale}</p><div className="peer-category-line">{y.category} · {y.clinicalArea}</div></div><div className="peer-identity-metrics" aria-label="Product evidence metrics"><Dt label="Clinician rating" value={`${y.rating} / 5`} detail="Verified clinician score" tone="amber" /><Dt label="Verified reviews" value={`${B}`} detail="Verified peer reviews" tone="blue" /><Dt label="NHS organisations using" value={`${_.verifiedUsers}`} detail="Across PCNs and practices" tone="teal" /><Dt label="AI match" value={`${y.fitScore}%`} detail="Separate from clinical evidence" tone="green" /></div></div></section><div className="peer-evidence-content"><div className="peer-evidence-overview"><section className="peer-evidence-summary-card"><div className="peer-section-heading"><div><h2>Evidence summary</h2></div><span>{B} verified reviews</span></div><div className="peer-score-grid">{D.map(P => <div className="peer-score-row" key={P.label}><span>{P.label}</span><strong>{P.value}</strong></div>)}</div>{_.reviews[0] ? <div className="peer-key-review"><span className="peer-eyebrow">Key review</span><blockquote>“{_.reviews[0].quote}”</blockquote><small><button className="link-button clinician-link" type="button" onClick={() => $e(clinicianPath(_.reviews[0].id))}>{_.reviews[0].clinician}</button> · {_.reviews[0].organisation}</small></div> : null}<div className="peer-review-filters" aria-label="Review themes"><span>Review themes</span><span>Clinical usefulness</span><span>Ease of adoption</span><span>Supplier reliability</span><span>Value for money</span></div></section><aside className="peer-procurement-card"><div className="peer-section-heading"><div><h2>Procurement snapshot</h2></div></div><dl className="peer-procurement-fields"><div><dt>Price per unit</dt><dd>{Xe(y.unitPrice)}</dd></div><div><dt>Pack / unit</dt><dd>{y.unitOfIssue}</dd></div><div><dt>Peer benchmark</dt><dd>{Xe(y.benchmarkLow)} – {Xe(y.benchmarkHigh)}</dd></div><div className="peer-price-range"><PriceRangeBar product={y} /></div><div><dt>Estimated annual cost</dt><dd>{Xe(y.annualCost)}</dd></div><div><dt>Lead time</dt><dd>{y.leadTime ?? "Supplier confirmation required"}</dd></div><div><dt>Catalogue source</dt><dd>{y.dataSource}</dd></div></dl><div className="peer-evidence-gaps"><strong>Evidence gaps to check</strong><ul><li>Supplier quote date is not recorded in this prototype.</li><li>Clinical outcomes are based on verified peer reports, not a formal audit.</li><li>Confirm return restrictions before final approval.</li></ul></div></aside></div><details className="peer-reviews-panel" open><summary className="peer-reviews-summary"><div className="peer-reviews-summary-title"><h2>Verified peer reviews</h2></div></summary><div className="peer-reviews-content"><div className="peer-review-list">{_.reviews.map(P => <Sy product={y} review={P} key={P.id} />)}</div></div></details><details className="regional-adoption"><summary><span>Regional adoption</span></summary><div className="regional-adoption-content"><div className="regional-adoption-stats"><strong>{_.verifiedUsers}</strong><span>NHS organisations using this product</span><strong>{_.activeLeads}</strong><span>Active leads across similar settings</span></div><div className="map-canvas regional-adoption-map">{_.pins.map(P => <span className={`map-pin ${P.tone}`} style={{
               left: `${P.x}%`,
               top: `${P.y}%`
             }} key={`${y.id}-${P.label}`}>{P.label}</span>)}<div className="implementation-count"><strong>{_.activeLeads}</strong><span>Active leads</span></div></div></div></details></div></div>;
@@ -3287,6 +3376,8 @@ function zy(d, r, p, o, h, N) {
       return <_Component26 pathname={r} />;
     case "clinician-review":
       return <_Component27 pathname={r} />;
+    case "clinician-profile":
+      return <ClinicianProfile pathname={r} />;
     case "approval-pack":
       return <_Component28 />;
     case "outcomes":
