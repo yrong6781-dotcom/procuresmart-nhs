@@ -211,3 +211,5 @@ button.primary:disabled,.purchasing-list-entry:disabled{background:#eef6ff!impor
 .purchasing-list-entry:disabled>span{background:#eef6ff!important;border-color:#b9d4f5!important}
 button.primary:not(:disabled){background:#075fda;border:1px solid #075fda;color:#fff}
 button.primary:not(:disabled):hover{background:#004f9e;border-color:#004f9e}
+/* Every primary action matches the Create Approval Pack size: 240 x 44 */
+button.primary,a.primary,.purchasing-list-entry{min-width:240px!important}
