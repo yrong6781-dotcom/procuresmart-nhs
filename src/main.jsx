@@ -2884,7 +2884,6 @@ function _Component15({
 function _Component25() {
   const d = na();
   const [r, p] = J.useState(1);
-  const [userChose, setUserChose] = J.useState(false);
   const o = d.purchaseCart.slice(0, 3).map(D => D.productId);
   const h = new Map(d.products.map(D => [D.id, D]));
   const N = d.selectedComparisonIds.map(D => h.get(D)).filter(D => D !== undefined);
@@ -2910,16 +2909,15 @@ function _Component25() {
   return <div className="page-stack"><div className="page-heading"><div><button className="link-button compare-back-link" type="button" onClick={() => $e("/shortlist?cart=1")}><Ds size={17} />Back to selected products</button><h1>Compare selected products</h1><p>Compare shortlisted products side by side, then choose the one to buy.</p></div></div><p className="compare-choose-hint">Choose a product:</p><section className="compare-product-row"><span className="compare-product-spacer" aria-hidden="true" />{E.map((D, B) => {
         const $ = recId === D.id;
         const G = <J.Fragment><span className="chip-radio" aria-hidden="true" /><div><strong>{D.name}</strong></div>{$ ? <em className="ai-recommended-badge"><_Component3 size={12} aria-hidden="true" /> AI recommend</em> : null}</J.Fragment>;
-        return <button aria-label={`Select ${D.name} as final product${$ ? " — AI recommended" : ""}`} aria-pressed={userChose && r === B} className={`compare-chip selectable ${userChose && r === B ? "active" : ""}`} onClick={() => {
+        return <button aria-label={`Select ${D.name} as final product${$ ? " — AI recommended" : ""}`} aria-pressed={r === B} className={`compare-chip selectable ${r === B ? "active" : ""}`} onClick={() => {
           p(B);
-          setUserChose(true);
           window.dispatchEvent(new CustomEvent("comparison-product-change", {
             detail: {
               productId: D.id
             }
           }));
         }} type="button" key={D.id}>{G}</button>;
-      })}</section><p className="compare-recommendation-note"><_Component3 size={15} aria-hidden="true" /><span>AI recommends <strong>{recommended.name}</strong>: {d.comparisonRecommendationReason && recommended.id === d.comparisonRecommendationId ? `the ${d.comparisonRecommendationReason} option you asked for` : recommendationReason(recommended)}.</span></p><div className="compare-layout"><section className="comparison-workspace-card"><_Component15 activeIndex={userChose ? r : -1} products={E} />{userChose ? <p className="final-selection-summary" aria-live="polite">Final selection: <strong>{y.name}</strong><span>Quantity: {_}</span><span>Price: {Xe(y.unitPrice)} per {perUnitLabel(y)}</span><span>Total: {Xe(y.unitPrice * _)}</span></p> : <p className="final-selection-summary" aria-live="polite">Choose a product above to create the approval pack.</p>}<div className="comparison-actions"><button className="primary" disabled={!userChose} type="button" onClick={() => {
+      })}</section><p className="compare-recommendation-note"><_Component3 size={15} aria-hidden="true" /><span>AI recommends <strong>{recommended.name}</strong>: {d.comparisonRecommendationReason && recommended.id === d.comparisonRecommendationId ? `the ${d.comparisonRecommendationReason} option you asked for` : recommendationReason(recommended)}.</span></p><div className="compare-layout"><section className="comparison-workspace-card"><_Component15 activeIndex={r} products={E} /><p className="final-selection-summary" aria-live="polite">Final selection: <strong>{y.name}</strong><span>Quantity: {_}</span><span>Price: {Xe(y.unitPrice)} per {perUnitLabel(y)}</span><span>Total: {Xe(y.unitPrice * _)}</span></p><div className="comparison-actions"><button className="primary" type="button" onClick={() => {
             d.setFinalApprovalProduct(y.id);
             d.generateApprovalPack();
             $e("/approval-pack");
