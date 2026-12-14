@@ -4,6 +4,8 @@
 import * as J from 'react'
 import { createRoot } from 'react-dom/client'
 import './live.css'
+import './interface.css'
+import productPhotos from './data/productPhotos.json'
 import { clearApiKey, getApiKey, hasApiKey, onApiKeyChange, runAgent, saveApiKey, testApiKey } from './ai/deepseek'
 
 import productsData from './data/products.json'
@@ -1548,8 +1550,7 @@ function _Component32({
       }));
       w(O => ({
         ...O,
-        comparisonRecommendationId: be,
-        comparisonRecommendationReason: re ? Es(pe) : undefined
+        comparisonRecommendationId: be
       }));
       return;
     }
@@ -1651,7 +1652,6 @@ function _Component32({
     }));
   }, []);
   // Removing a suggested category drops products that only belong to it.
-  // Filters the user does not review stay applied.
   const applyFilterReview = J.useCallback(decisions => {
     const current = r.firstRoundProductIds.map(id => o.find(q => q.id === id)).filter(Boolean);
     const remaining = productsAfterFilterReview(current, r.filters, decisions);
@@ -1852,7 +1852,6 @@ function _Component32({
     purchaseCart: E.purchaseCart,
     selectedComparisonIds: E.selectedComparisonIds,
     comparisonRecommendationId: E.comparisonRecommendationId,
-    comparisonRecommendationReason: E.comparisonRecommendationReason,
     finalApprovalProductId: N,
     mapFocus: E.mapFocus,
     highlightTarget: E.highlightTarget,
@@ -2700,7 +2699,7 @@ function _Component8({
       });
     }
   }
-  return <aside className="ai-panel" aria-label="AI procurement assistant" data-conversation-scope={h.conversationScope}><div className="ai-card"><div className="ai-header"><div><Rs size={18} /><strong>AI Procurement Assistant</strong></div><AiStatus /></div>{r === "compare" && te ? <section className="assistant-page-content" aria-label="Comparison insights"><div className="assistant-insight-section"><_Component size={19} /><h2>Price transparency</h2><strong>{te.name}</strong><span>Your quoted price</span><b className={`price-${priceTag(te).tone}`}>{Xe(te.unitPrice)} per {perUnitLabel(te)}</b><span>Peer benchmark range</span><p>{Xe(te.benchmarkLow)} - {Xe(te.benchmarkHigh)} per {perUnitLabel(te)}</p><div className={`warning benchmark-${priceTag(te).tone}`}>{priceTag(te).tone === "above" ? <_Component2 size={16} /> : <_Component5 size={16} />}{X}</div></div><div className="assistant-insight-section recommendation"><_Component3 size={19} /><h2>AI recommendation</h2><p>{te.aiRationale}</p></div></section> : null}<div className="ai-chatflow" aria-label="Assistant chat flow">{B.map((Q, W) => <div className={`ai-chat-row ${Q.role}`} key={`${Q.role}-${W}-${Q.content}`}><div className={`ai-chat-bubble ${Q.role}`}><p>{Q.content}</p>{!o && r !== "shortlist" && Q.role === "assistant" && W === P ? <div className="ai-inline-actions" aria-label="Assistant suggested actions"><button type="button" onClick={() => $e(Hn(F, r === "compare" ? "compare" : undefined))}><Uv size={15} />Peer evidence</button></div> : null}</div></div>)}</div><label className="ai-input"><span>Ask anything</span><div><input aria-label="Ask AI assistant" onChange={Q => R(Q.target.value)} onKeyDown={Q => {
+  return <aside className="ai-panel" aria-label="AI procurement assistant" data-conversation-scope={h.conversationScope}><div className="ai-card"><div className="ai-header"><div><Rs size={18} /><strong>AI Procurement Assistant</strong></div><AiStatus /></div>{r === "compare" && te ? <section className="assistant-page-content" aria-label="Comparison insights"><div className="assistant-insight-section price-transparency"><h2>Price transparency</h2><strong>{te.name}</strong><span>Your quoted price</span><p className="quoted-price"><b>{Xe(te.unitPrice)}</b> per {perUnitLabel(te)}</p><span>Peer benchmark range</span><p>{Xe(te.benchmarkLow)} - {Xe(te.benchmarkHigh)} per {perUnitLabel(te)}</p><div className={`warning benchmark-${priceTag(te).tone}`}>{priceTag(te).tone === "above" ? <_Component2 size={16} /> : <_Component5 size={16} />}{X}</div></div></section> : null}<div className="ai-chatflow" aria-label="Assistant chat flow">{B.map((Q, W) => <div className={`ai-chat-row ${Q.role}`} key={`${Q.role}-${W}-${Q.content}`}><div className={`ai-chat-bubble ${Q.role}`}><p>{Q.content}</p>{!o && r !== "shortlist" && Q.role === "assistant" && W === P ? <div className="ai-inline-actions" aria-label="Assistant suggested actions"><button type="button" onClick={() => $e(Hn(F, r === "compare" ? "compare" : undefined))}><Uv size={15} />Peer evidence</button></div> : null}</div></div>)}</div><label className="ai-input"><span>Ask anything</span><div><input aria-label="Ask AI assistant" onChange={Q => R(Q.target.value)} onKeyDown={Q => {
             if (Q.key === "Enter") {
               Se();
             }
@@ -2808,14 +2807,13 @@ function _Component28() {
   const R = d.products.find(_ => _.id === N);
   const E = d.purchaseCart.find(_ => _.productId === N)?.quantity ?? 1;
   const w = R ? R.unitPrice * E : 0;
-  const y = R ? `Business Case for ${R.name}` : r?.title ?? "Business Case for Remote Blood Pressure Monitoring";
+  const y = R ? `Business Case for ${R.name}` : "Business Case";
   // Headline and business case must describe the same product.
   const compared = d.selectedComparisonIds.map(_ => d.products.find(D => D.id === _)).filter(Boolean);
-  const recommended = compared.length ? recommendProduct(compared) : undefined;
-  const summary = !R ? r?.summary ?? "Your evidence has been compiled into a complete business case. Review each section or export the pack for internal approval." : !recommended || recommended.id === R.id ? `${R.name} has the strongest available balance of fit score, peer evidence and implementation support among the selected products.` : `${R.name} was chosen for this business case. The AI recommended ${recommended.name} instead, with the ${recommendationReason(recommended)}. Record why you chose differently in the decision record.`;
+  const recommended = compared.find(product => product.id === d.comparisonRecommendationId) ?? recommendProduct(compared);
   const preparedDate = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
   const choseDifferently = !!(R && recommended && recommended.id !== R.id);
-  const [activeSection, setActiveSection] = J.useState(choseDifferently ? 6 : 4);
+  const [activeSection, setActiveSection] = J.useState(null);
   const [decisionReason, setDecisionReason] = J.useState("");
   const needText = d.need ?? "";
   const cartProducts = d.purchaseCart.map(c => ({ ...c, product: d.products.find(q => q.id === c.productId) })).filter(c => c.product);
@@ -2826,11 +2824,17 @@ function _Component28() {
     { label: "Verified peer evidence attached", done: !!R && R.verifiedReviews > 0 },
     { label: choseDifferently ? "Reason recorded for not choosing the AI recommendation" : "Recommended option selected", done: !choseDifferently || decisionReason.trim().length >= 10 }
   ];
-  return <div className="page-stack"><div className="page-heading"><div><h1>{r?.title ?? "Approval Pack Ready for Review"}</h1><p>{summary}</p></div></div><div className="approval-layout"><section className="approval-sections"><h2>Document sections</h2>{p.map((_, D) => <button aria-pressed={D === activeSection} className={`approval-section-button ${D === activeSection ? "active" : ""}`} type="button" onClick={() => {
-          setActiveSection(D);
+  const ready = checks.every(check => check.done);
+  return <div className="page-stack approval-workspace">
+    <header className="page-heading approval-heading">
+      <div><h1>Approval pack</h1><p>Review the evidence and prepare the business case for sign-off.</p></div>
+      <button className="primary" disabled={!ready} type="button" onClick={() => h(true)}><_Component11 size={16} /> Export PDF</button>
+    </header>
+    <div className="approval-layout"><section className="approval-sections"><h2>Document sections</h2>{p.map((_, D) => <button aria-pressed={D === activeSection} className={`approval-section-button ${D === activeSection ? "active" : ""}`} type="button" onClick={() => {
+          setActiveSection(activeSection === D ? null : D);
           // Bring the section content into view; it sits below the cover.
           window.requestAnimationFrame(() => document.querySelector(".approval-section-preview")?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
-        }} key={_}><span>{D + 1}</span><strong>{_}</strong>{D === 6 && checks[3].done === false ? <_Component2 size={16} aria-label="Needs attention" /> : <_Component1 size={16} aria-hidden="true" />}</button>)}</section><section className="pack-preview"><h2>Approval pack preview</h2><div className="document-cover"><div className="nhs-logo compact">NHS</div><span>Northfield PCN</span><h3>{y}</h3><p>{R ? `${E} × ${perUnitLabel(R)} at ${Xe(R.unitPrice)} each · ${Xe(w)} total` : r?.summary ?? "Evidence-led review pack"}</p><div className="cover-meta"><span>Prepared for: Northfield PCN</span><span>Date: {preparedDate}</span></div><div className="cover-wave" /></div><div className="pack-summary"><Dt icon={_Component14} label="Total pages" value="28" detail="Including appendices" /><Dt label="Sections" value="7" detail="Complete" /><Dt label="Selected quantity" value={R ? String(E) : "—"} detail={R?.unitOfIssue ?? "Awaiting selection"} /><Dt label="Total value" value={R ? Xe(w) : "—"} detail={R ? `${Xe(R.unitPrice)} per ${perUnitLabel(R)}` : "Awaiting selection"} /></div><section className="approval-section-preview" aria-live="polite"><span className="peer-eyebrow">Section {activeSection + 1}</span><h3>{p[activeSection]}</h3><ApprovalSection index={activeSection} need={needText} filters={d.needFilters} cart={cartProducts} compared={compared} chosen={R} recommended={recommended} evidence={evidence} date={preparedDate} reason={decisionReason} onReasonChange={setDecisionReason} /></section></section><_Component10 checks={checks} product={R} /></div><div className="approval-footer-actions"><p className="approval-next-step">{checks.every(c => c.done) ? "Next: export the PDF and send it to your practice manager or PCN procurement lead for sign-off." : "Complete the items marked in Pack readiness before sending the pack for sign-off."}</p><button className="secondary" disabled={true} type="button"><Vv size={16} /> Share with procurement team · Coming soon</button><button className="primary" disabled={!checks.every(c => c.done)} type="button" onClick={() => h(true)}><_Component11 size={16} /> Export PDF</button></div>{o && <div className="pdf-modal-backdrop" role="presentation" onClick={() => h(false)}><section className="pdf-modal" aria-modal="true" aria-label="Approval pack PDF preview" role="dialog" onClick={_ => _.stopPropagation()}><div className="pdf-modal-header"><div><span className="breadcrumb">Export PDF</span><h2>Approval pack PDF preview</h2></div><button className="icon-button" type="button" aria-label="Close PDF preview" onClick={() => h(false)}><Fv size={18} /></button></div><iframe className="pdf-preview-frame" title="Approval pack PDF preview" src={oh} /><div className="pdf-modal-actions"><span>Preview the prepared approval pack PDF before downloading it for internal review.</span><a className="primary" href={oh} download="NHS_Procurement_Approval_Pack_Demo.pdf"><_Component11 size={16} /> Download PDF</a></div></section></div>}</div>;
+        }} key={_}><span>{D + 1}</span><strong>{_}</strong>{D === 6 && checks[3].done === false ? <_Component2 size={16} aria-label="Needs attention" /> : <_Component1 size={16} aria-hidden="true" />}</button>)}</section><section className="pack-preview"><h2>Approval pack preview</h2><div className="document-cover"><div className="nhs-logo compact">NHS</div><span>Northfield PCN</span><h3>{y}</h3><p>{R ? `${E} × ${perUnitLabel(R)} at ${Xe(R.unitPrice)} each · ${Xe(w)} total` : "Awaiting product selection"}</p><div className="cover-meta"><span>Prepared for: Northfield PCN</span><span>Date: {preparedDate}</span></div><div className="cover-wave" /></div><div className="pack-summary"><Dt label="Total pages" value="4" detail="Sample PDF" /><Dt label="Sections" value={String(p.length)} /><Dt label="Selected quantity" value={R ? String(E) : "—"} detail={R?.unitOfIssue ?? "Awaiting selection"} /><Dt label="Total value" value={R ? Xe(w) : "—"} detail={R ? `${Xe(R.unitPrice)} per ${perUnitLabel(R)}` : "Awaiting selection"} /></div>{activeSection !== null && <section className="approval-section-preview" aria-live="polite"><h3>{p[activeSection]}</h3><ApprovalSection index={activeSection} need={needText} filters={d.needFilters} cart={cartProducts} compared={compared} chosen={R} recommended={recommended} evidence={evidence} date={preparedDate} reason={decisionReason} onReasonChange={setDecisionReason} /></section>}</section><_Component10 checks={checks} product={R} /></div>{o && <div className="pdf-modal-backdrop" role="presentation" onClick={() => h(false)}><section className="pdf-modal" aria-modal="true" aria-label="Approval pack PDF preview" role="dialog" onClick={_ => _.stopPropagation()}><div className="pdf-modal-header"><div><span className="breadcrumb">Export PDF</span><h2>Approval pack PDF preview</h2></div><button className="icon-button" type="button" aria-label="Close PDF preview" onClick={() => h(false)}><Fv size={18} /></button></div><iframe className="pdf-preview-frame" title="Approval pack PDF preview" src={oh} /><div className="pdf-modal-actions"><span>Download the sample approval PDF included in this prototype.</span><a className="primary" href={oh} download="NHS_Procurement_Approval_Pack_Demo.pdf"><_Component11 size={16} /> Download PDF</a></div></section></div>}</div>;
 }
 function ClinicianProfile({
   pathname
@@ -2921,9 +2925,13 @@ function ApprovalSection({
 function Ul({
   product
 }) {
-  // The pill artwork only suits medicines; other products get a neutral package icon.
-  const isMedicine = product?.tags?.includes("medicine");
-  return <span className="product-placeholder" aria-hidden="true">{isMedicine ? <img alt="" src={`${import.meta.env.BASE_URL}assets/sharpicons_pill.svg`} /> : <Lv size={30} strokeWidth={1.5} />}<small>Product image</small></span>;
+  const photo = productPhotos[product?.category];
+  if (!photo) return <span className="photo-unavailable">Photo unavailable</span>;
+  return <span className="clinical-photo" title={`Illustrative photograph for ${product.category}`}>
+    <img src={`${import.meta.env.BASE_URL}assets/products/${photo.file}`}
+      alt={`${product.category} · category example`} decoding="async" />
+    <small>Category image</small>
+  </span>;
 }
 const ry = [{
   icon: yh,
@@ -3114,11 +3122,11 @@ function _Component25() {
     }
   }, [w, recId]);
   if (E.length < 3) {
-    return <div className="page-stack"><div className="page-heading"><div><button className="link-button compare-back-link" type="button" onClick={() => $e("/shortlist?cart=1")}><Ds size={17} />Back to selected products</button><h1>Compare selected products</h1><p>Add at least three products to your shortlist before comparing them.</p></div></div></div>;
+    return <div className="page-stack"><div className="page-heading"><div><button className="link-button compare-back-link" type="button" onClick={() => $e("/shortlist?cart=1")}><Ds size={17} />Back to selected products</button><p>Add at least three products to your shortlist before comparing them.</p></div></div></div>;
   }
   const y = E[r];
   const _ = d.purchaseCart.find(D => D.productId === y.id)?.quantity ?? 1;
-  return <div className="page-stack"><div className="page-heading"><div><button className="link-button compare-back-link" type="button" onClick={() => $e("/shortlist?cart=1")}><Ds size={17} />Back to selected products</button><h1>Compare selected products</h1><p>Compare shortlisted products side by side, then choose the one to buy.</p></div></div><p className="compare-choose-hint">Choose a product:</p><section className="compare-product-row"><span className="compare-product-spacer" aria-hidden="true" />{E.map((D, B) => {
+  return <div className="page-stack"><div className="page-heading"><div><button className="link-button compare-back-link" type="button" onClick={() => $e("/shortlist?cart=1")}><Ds size={17} />Back to selected products</button></div></div><section className="compare-product-row" aria-label="Choose a product">{E.map((D, B) => {
         const $ = recId === D.id;
         const G = <J.Fragment><span className="chip-radio" aria-hidden="true" /><div><strong>{D.name}</strong></div>{$ ? <em className="ai-recommended-badge"><_Component3 size={12} aria-hidden="true" /> AI recommend</em> : null}</J.Fragment>;
         return <button aria-label={`Select ${D.name} as final product${$ ? " — AI recommended" : ""}`} aria-pressed={r === B} className={`compare-chip selectable ${r === B ? "active" : ""}`} onClick={() => {
@@ -3129,7 +3137,7 @@ function _Component25() {
             }
           }));
         }} type="button" key={D.id}>{G}</button>;
-      })}</section><p className="compare-recommendation-note"><_Component3 size={15} aria-hidden="true" /><span>AI recommends <strong>{recommended.name}</strong>: {d.comparisonRecommendationReason && recommended.id === d.comparisonRecommendationId ? `the ${d.comparisonRecommendationReason} option you asked for` : recommendationReason(recommended)}.</span></p><div className="compare-layout"><section className="comparison-workspace-card"><_Component15 activeIndex={r} products={E} /><p className="final-selection-summary" aria-live="polite">Final selection: <strong>{y.name}</strong><span>Quantity: {_}</span><span>Price: {Xe(y.unitPrice)} per {perUnitLabel(y)}</span><span>Total: {Xe(y.unitPrice * _)}</span></p><div className="comparison-actions"><button className="primary" type="button" onClick={() => {
+      })}</section><div className="compare-layout"><section className="comparison-workspace-card"><_Component15 activeIndex={r} products={E} /><p className="final-selection-summary" aria-live="polite">Final selection: <strong>{y.name}</strong><span>Quantity: {_}</span><span>Price: {Xe(y.unitPrice)} per {perUnitLabel(y)}</span><span>Total: {Xe(y.unitPrice * _)}</span></p><div className="comparison-actions"><button className="primary" type="button" onClick={() => {
             d.setFinalApprovalProduct(y.id);
             d.generateApprovalPack();
             $e("/approval-pack");
@@ -3163,8 +3171,9 @@ function _Component30({
   const $ = true;
   const [needError, setNeedError] = J.useState("");
   const [filterError, setFilterError] = J.useState("");
-  const removedCount = B.filter(X => w[X.id] === "rejected").length;
-  const matchingCount = productsAfterFilterReview(o.firstRoundProducts, o.needFilters, w).length;
+  const hasKeptFilter = B.some(filter => w[filter.id]);
+  const filterDecisions = Object.fromEntries(B.map(filter => [filter.id, w[filter.id] ? "accepted" : "rejected"]));
+  const matchingCount = hasKeptFilter ? productsAfterFilterReview(o.firstRoundProducts, o.needFilters, filterDecisions).length : 0;
   function G() {
     if (h.trim().length < 5) {
       setNeedError(h.trim() ? "Add a bit more detail, for example what the product is for." : "Describe your clinical need to continue.");
@@ -3174,19 +3183,13 @@ function _Component30({
     setNeedError("");
     r(h);
   }
-  function k(X, Se) {
+  function toggleFilter(filterId) {
     setFilterError("");
-    y(Q => ({
-      ...Q,
-      [X]: Se
-    }));
-  }
-  function F() {
-    y({});
+    y(previous => ({ ...previous, [filterId]: !previous[filterId] }));
   }
   function te() {
-    if (!o.applyFilterReview(w)) {
-      setFilterError("No products are left after removing these filters. Keep at least one category.");
+    if (!o.applyFilterReview(filterDecisions)) {
+      setFilterError("No products match the filters you kept. Try keeping another category.");
       return;
     }
     setFilterError("");
@@ -3202,12 +3205,24 @@ function _Component30({
     }
   }
   if (p) {
-    return <div className="clarification-workspace"><section className="filter-panel filter-workspace" aria-label="AI extracted filters"><div className="filter-panel-heading"><div><h1>Review suggested filters</h1><p>Keep or remove the {B.length} suggested filters, then continue to matching products.</p></div></div><div className="filter-list">{B.slice(0, _).map((X, Se) => {
-            const Q = w[X.id];
-            return <article className={`filter-item ${Q ?? ""} filter-item-enter`} style={{
-              animationDelay: `${Se * 70}ms`
-            }} key={X.id}><div className="filter-icon">{Q === "accepted" ? <_Component5 size={18} /> : Q === "rejected" ? <_Component17 size={18} /> : <Dv size={18} />}</div><div><span className="filter-kind">{X.kind}</span><strong>{X.label}</strong><p>{X.detail}</p></div><div className="filter-actions" aria-label={`Review ${X.label}`}><button aria-pressed={Q === "accepted"} type="button" onClick={() => k(X.id, "accepted")}><_Component5 size={15} />Keep<span className="visually-hidden"> {X.label}</span></button><button aria-pressed={Q === "rejected"} type="button" onClick={() => k(X.id, "rejected")}><Fv size={15} />Remove<span className="visually-hidden"> {X.label}</span></button></div></article>;
-          })}</div><div className="filter-panel-actions"><button className="secondary" type="button" onClick={F}><Gv size={16} />Clear selections</button><button className="primary" disabled={!B.some(X => w[X.id])} type="button" onClick={te}>Apply</button></div>{filterError ? <p className="action-helper field-error" role="alert">{filterError}</p> : <p className="action-helper" aria-live="polite"><strong>{matchingCount} matching {matchingCount === 1 ? "product" : "products"}</strong> · {B.some(X => w[X.id]) ? "Filters you don't remove stay applied." : "Keep or remove at least one filter to continue."}</p>}<p className="locked-note"><_Component1 size={15} />Filters are used only to narrow NHS-reviewed product comparison.</p></section><aside className="ai-panel clarification-ai-panel" aria-label="AI clarification assistant"><div className="ai-card clarification-chat ai-chat-compact"><div className="ai-header"><div><Rs size={18} /><strong>AI Procurement Assistant</strong></div><AiStatus /></div><div className="chat-thread">{(o.aiBusy ? [...o.messages, { role: "assistant", content: "Thinking…" }] : o.messages).map((X, Se) => <article className={`chat-bubble ${X.role}`} key={`${X.role}-${Se}-${X.content}`}>{X.role === "assistant" ? <div className="chat-avatar"><Rs size={18} /></div> : null}<div><p>{X.content}</p><span>{X.role === "assistant" ? "AI assistant" : "Dr. James Wilson"}</span></div></article>)}</div><div className="chat-composer need-main-composer"><input aria-label="Ask a need definition follow-up" onChange={X => E(X.target.value)} onKeyDown={X => {
+    return <div className="clarification-workspace"><section className="filter-panel filter-workspace" aria-label="AI extracted filters"><div className="filter-panel-heading"><div><h1>Review suggested filters</h1><p>Keep the filters you want to apply to your product search.</p></div></div>
+        <div className="filter-list">{B.slice(0, _).map((filter, index) => <article
+          className={`filter-item filter-item-enter ${w[filter.id] ? "accepted" : ""}`}
+          style={{ animationDelay: `${index * 70}ms` }} key={filter.id}>
+          <div className="filter-copy">
+            <span className="filter-kind">{filter.kind}</span>
+            <strong>{filter.label}</strong>
+            <p>{filter.detail}</p>
+          </div>
+          <div className="filter-actions">
+            <button aria-pressed={!!w[filter.id]} aria-label={`Keep ${filter.label}`} type="button"
+              onClick={() => toggleFilter(filter.id)}>{w[filter.id] ? "Kept" : "Keep"}</button>
+          </div>
+        </article>)}</div>
+        <div className="filter-panel-actions"><button className="primary" disabled={!hasKeptFilter} type="button" onClick={te}>Apply</button></div>
+        {filterError ? <p className="action-helper field-error" role="alert">{filterError}</p> : <p className="action-helper" aria-live="polite">
+          {hasKeptFilter ? <strong>{matchingCount} matching {matchingCount === 1 ? "product" : "products"}</strong> : "Keep at least one filter to continue."}
+        </p>}<p className="locked-note"><_Component1 size={15} />Filters are used only to narrow NHS-reviewed product comparison.</p></section><aside className="ai-panel clarification-ai-panel" aria-label="AI clarification assistant"><div className="ai-card clarification-chat ai-chat-compact"><div className="ai-header"><div><Rs size={18} /><strong>AI Procurement Assistant</strong></div><AiStatus /></div><div className="chat-thread">{(o.aiBusy ? [...o.messages, { role: "assistant", content: "Thinking…" }] : o.messages).map((X, Se) => <article className={`chat-bubble ${X.role}`} key={`${X.role}-${Se}-${X.content}`}>{X.role === "assistant" ? <div className="chat-avatar"><Rs size={18} /></div> : null}<div><p>{X.content}</p><span>{X.role === "assistant" ? "AI assistant" : "Dr. James Wilson"}</span></div></article>)}</div><div className="chat-composer need-main-composer"><input aria-label="Ask a need definition follow-up" onChange={X => E(X.target.value)} onKeyDown={X => {
               if (X.key === "Enter") {
                 ye();
               }
@@ -3215,10 +3230,43 @@ function _Component30({
               ye();
             }}><_Component4 size={18} /></button></div><p className="ai-disclaimer">AI-generated content may be incomplete. Please confirm against clinical judgement and NHS guidance.</p></div></aside></div>;
   } else {
-    return <div className={`page-stack ${p ? "" : "initial-intake"}`}><section className="intake-card"><div className="hero-panel"><div><h1>What clinical need are you solving today?</h1><p>Describe the clinical challenge or service need in plain language. Our AI will identify the scope, evidence and best-fit solutions.</p></div><div className="sparkle-field" aria-hidden="true"><span /><span /><span /></div></div><section className="need-card"><div className="section-title-row"><h2>Describe your clinical need</h2></div><p className="input-helper input-helper-top" id="need-input-helper">Enter a clinical need to continue. <span>e.g. Find tracheostomy dressings for community nursing patients</span></p>{needError ? <p className="field-error" id="need-input-error" role="alert">{needError}</p> : null}<textarea id="need-input" className={needError ? "has-error" : undefined} aria-label="Describe clinical need" aria-invalid={needError ? true : undefined} aria-describedby={needError ? "need-input-helper need-input-error" : "need-input-helper"} onChange={X => {
-              N(X.target.value);
-              if (needError) setNeedError("");
-            }} value={h} /><div className="privacy-note"><_Component1 size={16} /><span>We do not retain identifiable data. Your input is secure and confidential.</span></div><button className="primary intake-submit" disabled={h.trim().length < 5} type="button" onClick={G}>Analyse clinical need</button></section></section></div>;
+    const examples = [
+      { icon: Uv, text: "Find tracheostomy dressings for community nursing patients" },
+      { icon: _Component14, text: "Find blood glucose monitors for a GP practice" },
+      { icon: Dv, text: "Find foam dressings under £50 per pack" }
+    ];
+    return <section className="need-landing" aria-labelledby="need-heading">
+      <div className="need-start">
+        <h1 id="need-heading">What clinical need are you solving today?</h1>
+        <form onSubmit={event => { event.preventDefault(); G(); }}>
+          <div className="need-composer">
+            <textarea aria-label="Describe clinical need" id="need-input" placeholder="Describe your clinical need"
+              aria-describedby={needError ? "need-error" : "need-privacy"}
+              aria-invalid={!!needError} rows={2} value={h} onChange={event => {
+                N(event.target.value);
+                if (needError) setNeedError("");
+              }} onKeyDown={event => {
+                if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  if (h.trim().length >= 5) G();
+                }
+              }} />
+            <button className="need-send" disabled={h.trim().length < 5} aria-label="Analyse clinical need" type="submit">
+              <_Component4 size={20} aria-hidden="true" />
+            </button>
+          </div>
+          {needError && <p className="field-error" role="alert" id="need-error">{needError}</p>}
+        </form>
+        <div className="need-examples" aria-label="Example clinical needs">
+          {examples.map(({ icon: Icon, text }) => <button type="button" key={text} onClick={() => {
+            N(text);
+            setNeedError("");
+            document.getElementById("need-input")?.focus();
+          }}><Icon size={17} aria-hidden="true" />{text}</button>)}
+        </div>
+        <p className="need-privacy" id="need-privacy">Enter a service need without patient-identifiable information.</p>
+      </div>
+    </section>;
   }
 }
 function _Component18() {
@@ -3432,7 +3480,12 @@ function DecisionStack({
         if (event.target instanceof Element && event.target.closest(".active-card")) {
           toggle();
         }
-      }}><div className={`ds-card-wrap ${selected ? "is-selected" : ""}`}><button aria-label={selected ? `Remove ${current.name} from shortlist` : `Add ${current.name} to shortlist`} aria-pressed={selected} className={`ds-select ${selected ? "is-selected" : ""}`} type="button" onClick={toggle}>{selected ? <_Component5 size={18} aria-hidden="true" /> : null}</button><Ny product={current} transitionClass={motion ?? undefined} onViewPeerEvidence={onViewPeerEvidence} /></div></div><button aria-label="Next product" className="preview-nav-button right ds-nav" disabled={busy || total < 2} type="button" onClick={() => go("next")}><Ev size={22} /></button></div><p className="ds-toast" aria-live="polite">{notice ? <span className="ds-full-note">{notice}</span> : selected ? <span className="ds-selected-note"><_Component5 size={14} aria-hidden="true" />Selected for your shortlist</span> : <span>{shortlistReady ? "Click the card to add it to your shortlist." : `Click the card to select it. Select ${SHORTLIST_MIN} to ${SHORTLIST_MAX} products to continue.`}</span>}</p><div className="stack-action-bar ds-tray"><button aria-describedby={shortlistReady ? undefined : "product-list-requirement"} aria-label={`Select: review your shortlist of ${keptCount} ${keptCount === 1 ? "product" : "products"}`} className={`purchasing-list-entry ${shortlistReady ? "ready" : ""}`} disabled={!shortlistReady} type="button" onClick={onViewPurchasingList}><strong>Select</strong>{shortlistReady ? <small>Choose {COMPARE_SIZE} to compare.</small> : <small id="product-list-requirement">Select {SHORTLIST_MIN} to {SHORTLIST_MAX} products, then choose {COMPARE_SIZE} to compare.</small>}<span aria-hidden="true">{keptCount}</span></button></div></section>;
+      }}><div className={`ds-card-wrap ${selected ? "is-selected" : ""}`}><button aria-label={selected ? `Remove ${current.name} from shortlist` : `Add ${current.name} to shortlist`} aria-pressed={selected} className={`ds-select ${selected ? "is-selected" : ""}`} type="button" onClick={toggle}>{selected ? <_Component5 size={18} aria-hidden="true" /> : null}</button><Ny product={current} transitionClass={motion ?? undefined} onViewPeerEvidence={onViewPeerEvidence} /></div></div><button aria-label="Next product" className="preview-nav-button right ds-nav" disabled={busy || total < 2} type="button" onClick={() => go("next")}><Ev size={22} /></button></div><p className="ds-toast" aria-live="polite">{notice || (!shortlistReady && `Click a card to select it. Select ${SHORTLIST_MIN} to ${SHORTLIST_MAX} products to continue.`)}</p>
+      <div className="stack-action-bar ds-tray">
+        <button aria-label={`Select: review your shortlist of ${keptCount} ${keptCount === 1 ? "product" : "products"}`}
+          className={`purchasing-list-entry ${shortlistReady ? "ready" : ""}`}
+          disabled={!shortlistReady} type="button" onClick={onViewPurchasingList}><strong>Select</strong></button>
+      </div></section>;
 }
 function Ny({
   onViewPeerEvidence: d,
@@ -3443,7 +3496,10 @@ function Ny({
   facts,
   hideMeta = false
 }) {
-  return <article className={`catalogue-card active-card ${p ?? ""}`} aria-labelledby={`card-title-${r.id}`}><div className="catalogue-card-top"><span className="reviewed-badge">NHS Reviewed</span></div><div className="catalogue-main"><div className="catalogue-image"><Ul product={r} /></div><div className="catalogue-copy"><h2 id={`card-title-${r.id}`}>{r.name}</h2><span className="catalogue-introduction-label">Product introduction</span><p className="catalogue-fit-rationale">{r.aiRationale}</p>{hideMeta ? null : <div className="catalogue-procurement-details"><span className="catalogue-details-label">Product information</span><Nh product={r} /></div>}</div></div>{metrics}<div className="catalogue-fact-grid">{facts ?? <J.Fragment><Bt label="Category" value={r.category} /><Bt label="Clinical area" value={r.clinicalArea} /><Bt label="Size" value={r.size} /><Bt label="Product type" value={r.productType} /><Bt label="Procurement note" value={r.procurementNote} /><Bt label="Price" value={`${Xe(r.unitPrice)} / unit`} /></J.Fragment>}</div>{actions ?? <div className="catalogue-card-actions"><button className="catalogue-card-link" type="button" onClick={() => d?.(r.id)}><span>View peer review</span></button></div>}</article>;
+  return <article className={`catalogue-card active-card ${p ?? ""}`} aria-labelledby={`card-title-${r.id}`}><div className="catalogue-main"><div className="catalogue-media">
+    <div className="catalogue-image"><Ul product={r} /></div>
+    {d && !actions && <button className="catalogue-card-link catalogue-peer-link" type="button" onClick={() => d(r.id)}>View peer review</button>}
+  </div><div className="catalogue-copy"><h2 id={`card-title-${r.id}`}>{r.name}</h2><span className="catalogue-introduction-label">Product introduction</span><p className="catalogue-fit-rationale">{r.aiRationale}</p>{hideMeta ? null : <div className="catalogue-procurement-details"><span className="catalogue-details-label">Product information</span><Nh product={r} /></div>}</div></div>{metrics}<div className="catalogue-fact-grid">{facts ?? <J.Fragment><Bt label="Category" value={r.category} /><Bt label="Clinical area" value={r.clinicalArea} /><Bt label="Size" value={r.size} /><Bt label="Product type" value={r.productType} /><Bt label="Procurement note" value={r.procurementNote} /><Bt label="Price" value={`${Xe(r.unitPrice)} / unit`} /></J.Fragment>}</div>{actions}</article>;
 }
 function _Component22({
   disabled: d = false,
@@ -3489,7 +3545,6 @@ function Ay({
     product: y.get($.productId)
   })).filter($ => $.product);
   const D = new Set(E);
-  const B = d.reduce(($, G) => $ + G.quantity, 0);
   J.useEffect(() => {
     if (!w.current) {
       w.current = true;
@@ -3501,13 +3556,33 @@ function Ay({
     }
   }, [d, N, E.length]);
   function P($) {
-    const G = D.has($) ? E.filter(k => k !== $) : [...E, $].slice(0, 3);
+    const G = D.has($) ? E.filter(k => k !== $) : [...E, $].slice(0, COMPARE_SIZE);
     N(G);
   }
-  return <section className="purchasing-list-workspace" aria-label="Selected products"><div className="purchasing-list-header"><button className="link-button" type="button" onClick={r}><Ds size={18} />Back to candidate products</button><h1>Selected products</h1><span /></div><div className="purchasing-list-note"><Xv size={18} /><p>Round 2: from your {d.length} shortlisted products, update quantities and choose {COMPARE_SIZE} to compare.</p></div><div className="cart-list">{_.length === 0 ? <div className="empty-cart-state"><strong>Your shortlist is empty.</strong><p>Go back to candidate products and add at least three suitable products to compare.</p><button className="secondary" type="button" onClick={r}>Back to candidate products</button></div> : null}{_.map(({
+  return <section className="purchasing-list-workspace" aria-label="Selected products"><div className="purchasing-list-header"><button className="link-button" type="button" onClick={r}><Ds size={18} />Back to candidate products</button></div><div className="purchasing-list-note"><Xv size={18} /><p>Adjust quantities and select {COMPARE_SIZE} products to compare. Click a product name to change its selection.</p></div><div className="cart-list">{_.length === 0 ? <div className="empty-cart-state"><strong>Your shortlist is empty.</strong><p>Go back to candidate products and add at least three suitable products to compare.</p><button className="secondary" type="button" onClick={r}>Back to candidate products</button></div> : null}{_.map(({
         item: $,
         product: G
-      }) => G ? <article className={`cart-row ${D.has(G.id) ? "selected" : ""}`} key={G.id}><div className="cart-product-thumb"><Ul product={G} /></div><div className="cart-product-copy"><h2>{G.name}</h2><p>{G.size}</p><dl><div><dt>MPC:</dt><dd>{G.mpc}</dd></div><div><dt>GTIN:</dt><dd>{G.gtin}</dd></div><div><dt>Supplier:</dt><dd>{G.supplier}</dd></div></dl></div><div className="cart-price"><strong>{Xe(G.unitPrice)}</strong><span>excl. VAT</span></div><div className="cart-quantity" aria-label={`Quantity for ${G.name}`}><button type="button" onClick={() => o(G.id, $.quantity - 1)}><Bv size={16} /></button><strong>{$.quantity}</strong><button type="button" onClick={() => o(G.id, $.quantity + 1)}><Yv size={16} /></button></div><button className={D.has(G.id) ? "secondary cart-select" : "primary cart-select"} type="button" onClick={() => P(G.id)}>{D.has(G.id) ? "Remove selection" : "Select for comparison"}</button><button className="ghost icon-only cart-delete" aria-label={`Remove ${G.name}`} type="button" onClick={() => h(G.id)}><$v size={18} /></button></article> : null)}</div><div className="purchasing-list-footer"><button className="primary" disabled={E.length < 3} type="button" onClick={p}>Compare</button></div></section>;
+      }) => G ? <article className={`cart-row ${D.has(G.id) ? "selected" : ""}`} key={G.id}>
+        <div className="cart-product-thumb"><Ul product={G} /></div>
+        <div className="cart-product-copy">
+          <h2><label className="cart-product-option">
+            <input className="visually-hidden" type="checkbox" aria-label={`Compare ${G.name}`}
+              checked={D.has(G.id)} disabled={!D.has(G.id) && E.length >= COMPARE_SIZE}
+              onChange={() => P(G.id)} />
+            <span>{G.name}</span>
+          </label></h2>
+          <p>{G.size}</p>
+          <dl><div><dt>MPC:</dt><dd>{G.mpc}</dd></div><div><dt>GTIN:</dt><dd>{G.gtin}</dd></div><div><dt>Supplier:</dt><dd>{G.supplier}</dd></div></dl>
+        </div>
+        <div className="cart-price"><strong>{Xe(G.unitPrice)}</strong><span>excl. VAT</span></div>
+        <div className="cart-quantity" aria-label={`Quantity for ${G.name}`}>
+          <button type="button" aria-label={`Decrease quantity for ${G.name}`} disabled={$.quantity <= 1} onClick={() => o(G.id, $.quantity - 1)}><Bv size={16} /></button>
+          <strong>{$.quantity}</strong>
+          <button type="button" aria-label={`Increase quantity for ${G.name}`} onClick={() => o(G.id, $.quantity + 1)}><Yv size={16} /></button>
+        </div>
+        <button className="ghost icon-only cart-delete" aria-label={`Remove ${G.name} from shortlist`}
+          title="Remove from shortlist" type="button" onClick={() => h(G.id)}><$v size={18} /></button>
+        </article> : null)}</div><div className="purchasing-list-footer"><button className="primary" disabled={E.length < 3} type="button" onClick={p}>Compare</button></div></section>;
 }
 function Ty({
   pathname: d
@@ -3568,7 +3643,7 @@ function Ty({
     }
   }
   const W = G && !_;
-  return <div className="page-stack shortlist-page-stack">{W ? null : <J.Fragment><div className={`shortlist-workbench-header ${B === "detail" ? "detail-page-header" : ""}`}>{B === "detail" ? <div className="detail-page-heading"><button className="link-button" type="button" onClick={X}><Us size={16} />Back to candidate products</button><div className="shortlist-title"><h1>Product detail</h1></div></div> : <J.Fragment><div className="shortlist-title"><h1>Candidate products</h1><p className="shortlist-task">Round 1: select {SHORTLIST_MIN} to {SHORTLIST_MAX} products worth a closer look.</p></div><div className="ds-progress" aria-label="Shortlist progress"><p><span>Product <strong>{N.length ? P + 1 : 0}</strong> of {N.length}</span><span>Selected <strong>{r.purchaseCart.length}</strong> / {SHORTLIST_MIN}–{SHORTLIST_MAX}</span></p><div className="ds-progress-bar" aria-hidden="true"><span style={{ width: `${Math.min(100, r.purchaseCart.length / SHORTLIST_MAX * 100)}%` }} /></div></div></J.Fragment>}</div></J.Fragment>}<div className="shortlist-layout">{W ? <Ay cart={r.purchaseCart} onBack={() => {
+  return <div className="page-stack shortlist-page-stack">{W ? null : <J.Fragment><div className={`shortlist-workbench-header ${B === "detail" ? "detail-page-header" : ""}`}>{B === "detail" ? <div className="detail-page-heading"><button className="link-button" type="button" onClick={X}><Us size={16} />Back to candidate products</button><div className="shortlist-title"><h1>Product detail</h1></div></div> : <J.Fragment><div className="shortlist-title"><h1>Candidate products</h1><p className="shortlist-task">Round 1: select {SHORTLIST_MIN} to {SHORTLIST_MAX} products worth a closer look.</p></div></J.Fragment>}</div></J.Fragment>}<div className="shortlist-layout">{W ? <Ay cart={r.purchaseCart} onBack={() => {
         k(false);
         $e("/shortlist");
       }} onQuantityChange={(le, q) => {

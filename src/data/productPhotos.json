@@ -1,0 +1,66 @@
+{
+  "Breathing system": {
+    "file": "circuit.jpg",
+    "source": "https://www.intersurgical.com/products/home-care/adult-universal-breathing-systems"
+  },
+  "Tracheostomy care dressing": {
+    "file": "dressing.jpg",
+    "source": "https://www.barrierhealthcare.co.uk/products/advazorb-plus-tracheostomy-dressing-8cm-x-8cm"
+  },
+  "CPAP system": {
+    "file": "mask.jpg",
+    "source": "https://fmed.com.ua/ua/reanimaciya-ta-anesteziologiya/kysneva-terapiya/maska-dlya-cpap-terapiyi-z-dvoma-portamy"
+  },
+  "Wound dressing": {
+    "file": "foam.jpg",
+    "source": "https://www.medisave.co.uk/products/foam-dressing-silicone-border-7-5-x-7-5cm-box-of-10"
+  },
+  "Blood glucose monitoring": {
+    "file": "glucose.jpg",
+    "source": "https://www.medisave.co.uk/products/glucorx-nexus-blood-glucose-meter"
+  },
+  "Cardiology monitoring": {
+    "file": "pressure.jpg",
+    "source": "https://www.medisave.co.uk/products/a-d-ua-651-upper-arm-blood-pressure-monitor"
+  },
+  "Point-of-care diagnostics": {
+    "file": "rapid.jpg",
+    "source": "https://www.medisave.co.uk/products/flowflex-sars-cov-2-antigen-rapid-coronavirus-test"
+  },
+  "Infection control": {
+    "file": "ppe.jpg",
+    "source": "https://www.medisave.co.uk/products/ppe-kit-for-business-25-person"
+  },
+  "Vaccination supplies": {
+    "file": "syringe.jpg",
+    "source": "https://www.medisave.co.uk/products/unifix-1ml-luer-lock-syringe"
+  },
+  "Mobility aid": {
+    "file": "mobility.jpg",
+    "source": "https://www.medisave.co.uk/products/anatomic-adjustable-walking-stick-33-37"
+  },
+  "Analgesic medicine": {
+    "file": "paracetamol.jpg",
+    "source": "https://www.trolley.co.uk/product/sainsburys-paracetamol-caplets/OFJ904"
+  },
+  "Anti-inflammatory medicine": {
+    "file": "ibuprofen.jpg",
+    "source": "https://devo.co.uk/shop/londis-chelsea-sw3/product/galpharm-ibuprofen-200mg-coated-tablets-16pk-25g-5017353502469"
+  },
+  "Respiratory medicine": {
+    "file": "salbutamol.jpg",
+    "source": "https://www.lifepharmacy.com/product/ventolin-evohaler-100mcg-md-inh-aerosol-200-act-inh"
+  },
+  "Diabetes medicine": {
+    "file": "metformin.jpg",
+    "source": "https://saydalihdeal.com/products/%D8%AC%D9%84%D9%88%D9%83%D9%88%D9%81%D8%A7%D8%AC-500-%D9%85%D9%84%D8%BA-50-%D9%82%D8%B1%D8%B5"
+  },
+  "Antibiotic medicine": {
+    "file": "amoxicillin.jpg",
+    "source": "https://medecify.com/product/amoxil-beecham-500mg-blister-caps-x10/"
+  },
+  "Emergency medicine": {
+    "file": "adrenaline.jpg",
+    "source": "https://www.jaxfirstaid.co.uk/epipen-auto-injector-trainer/"
+  }
+}
